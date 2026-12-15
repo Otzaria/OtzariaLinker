@@ -1,9 +1,9 @@
 import { pushTo } from "../../core/collections";
-import { parseConnectionType, TYPE_LABELS } from "../../core/links/connection-type";
+import { inlineLinkerExportNotice, parseConnectionType, TYPE_LABELS } from "../../core/links/connection-type";
 import { isRange, type Link } from "../../core/links/model";
 import { problemText } from "../../core/links/validate";
 import type { AltTocExportPlan } from "../alt-toc/export";
-import { exportOutcomeCounts, exportOutcomes, type ExportPlan } from "../links-json/export";
+import { exportOutcomeCounts, exportOutcomes, inlineLinkerWritten, type ExportPlan } from "../links-json/export";
 import { sefariaCsvOmissions, type SefariaCsvFile } from "../sefaria-csv/write";
 import { nextStepsText, type ExportPurpose } from "./next-steps";
 
@@ -91,6 +91,17 @@ export function buildExportReport(r: ReportInput): string {
     for (const [t, n] of [...byType].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1))) {
       const p = parseConnectionType(t);
       L.push(`  ${TYPE_LABELS[p.type].he}${p.known ? "" : " (סוג לא מוכר)"} (${t}) — ${n.toLocaleString("he")}`);
+    }
+  }
+
+  // "ציטוט בטקסט" is a type of Otzaria's development builds: the report says so next to the numbers, so the files are never handed on unaware (issue #23)
+  const inline = r.format === "json" ? inlineLinkerWritten(links) : [];
+  if (inline.length) {
+    section("אזהרה: ציטוט בטקסט תלוי בגרסת אוצריא", "!");
+    L.push(`  ${inlineLinkerExportNotice(inline.length)}`);
+    for (const f of links.files) {
+      const n = inline.filter((l) => l.source.book.title === f.sourceTitle).length;
+      if (n) L.push(`  • links/${f.name}: ${n.toLocaleString("he")} רשומות "ציטוט בטקסט"`);
     }
   }
 

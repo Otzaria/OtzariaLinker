@@ -3,8 +3,10 @@ import { basename, dirname, join, relative, resolve, sep } from "node:path";
 import { booksService } from "../app/books-service";
 import { sourceIdOfBookKey } from "../core/books";
 import { LinkerError } from "../core/errors";
+import { inlineLinkerExportNotice } from "../core/links/connection-type";
 import { linePairIdentity } from "../core/links/equality";
 import type { Link } from "../core/links/model";
+import { inlineLinkerWritten } from "../formats/links-json/export";
 import { appendRecords, externalRecords, officialRefKey, recordedLinks, type RecordedLinks } from "../formats/links-json/external";
 import { parseLinksJson } from "../formats/links-json/parse";
 import { PERSONAL_LINKS_HEADER, readPersonalRowKeys } from "../formats/personal-csv";
@@ -46,6 +48,11 @@ export interface RunOptions {
    * (zmanenu: "source" is stored reversed, as in the official build); "private" is Otzaria's personal import of a links file
    */
   purpose?: "private" | "submission";
+  /**
+   * Allows the export to write "ציטוט בטקסט" (INLINE_LINKER) records (private purpose only: "submission" holds them back). A stable
+   * Otzaria rejects the whole file that holds one, so without this the run stops before anything is written (issue #23).
+   */
+  acknowledgeInlineLinker?: boolean;
   /** the pair engines to use instead of every one that fits (headings, dibur-hamatchil) */
   methods?: readonly EngineId[];
 }
@@ -278,6 +285,14 @@ async function run(o: RunOptions, dbBlob: Blob | null): Promise<{ report: RunRep
       byPath.set(at.path, { path: at.path, action: at.exists ? "update" : "new", kind: "links-json", records: countRecords(added.text), ...(before !== undefined && { before }), text: added.text });
     }
   files.unshift(...[...byPath.values()].filter((f) => !(f.action === "update" && unchanged.includes(f.path))).sort((a, b) => (a.path < b.path ? -1 : 1)));
+
+  // "ציטוט בטקסט" (INLINE_LINKER) in a file this run WRITES (a private purpose; "submission" holds the type back): a stable Otzaria rejects the
+  // whole file that holds one, so the run stops before anything is written unless it was asked for. A file written back as it is (unchanged) is not
+  // an export of it (issue #23).
+  const writtenLinksFiles = new Set(files.filter((f) => f.kind === "links-json").map((f) => f.path));
+  const inline = bundle ? inlineLinkerWritten(bundle).filter((l) => writtenLinksFiles.has(fileFor(l.source.book.title).path)).length : 0;
+  if (inline && !o.acknowledgeInlineLinker)
+    throw new LinkerError("export/inline-linker-unacknowledged", `${inlineLinkerExportNotice(inline)} לא נכתב כלום. אם זה מכוון, הוסיפו --allow-inline-linker; אחרת הריצו עם --purpose submission (ברירת המחדל), שמחזיק אותם.`, { count: inline });
 
   const report: RunReport = {
     repo: repo.root,

@@ -32,6 +32,8 @@ async function exported(citationType: "reference" | "inline-linker") {
   store.suggestions.approve(approvable.map((s) => s.id));
   store.exportPurpose.value = "private";
   const plan = (await store.exchange.prepareExport())!;
+  // INLINE_LINKER is downloaded only after the user's explicit confirmation (inline-linker-export-gate.test.ts)
+  if (citationType === "inline-linker") store.exchange.inlineLinkerAck.value = true;
   store.exchange.saveExport(plan);
   // one file: the browser is handed it under its own name (the saver); its text is what the plan holds
   const file = plan.files.find((f) => f.name.endsWith("_links.json"))!;

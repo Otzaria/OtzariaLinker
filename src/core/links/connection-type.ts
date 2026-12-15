@@ -22,16 +22,18 @@ export const INLINE_LINKER_TYPE = "INLINE_LINKER";
 export const INLINE_LINKER_LABEL = "ציטוט בטקסט";
 
 /**
- * Which Otzaria builds know INLINE_LINKER, as measured on `checkedOn` with `gh api repos/Otzaria/otzaria`: the commit is an
- * ancestor of `dev` and of no published release (the newest, 0.9.98.3+809, is 2,582 commits behind it, and its
- * user_import_parser.dart has no INLINE_LINKER). `supportedFrom` is the first PUBLISHED release that has it, null until one
+ * Which Otzaria builds know INLINE_LINKER, as measured on `checkedOn` with `gh api repos/Otzaria/otzaria` and the code of
+ * `dev`: it is in no published release (the newest, 0.9.98.3+809, has no INLINE_LINKER in user_import_parser.dart, and no
+ * tag of the repository contains the commit). `supportedFrom` is the first PUBLISHED release that has it, null until one
  * does: set it when a release ships it (and say so in LINK_FORMATS §1.12). Nothing in the tool promises support in every version.
+ * `commit` is the commit on the CURRENT `dev`: its history was rewritten after 2026-11-26, so the original 6f71470e (the same
+ * change, same message, still reachable on GitHub) is no longer an ancestor of `dev`; on `dev` the same change is 38698a8e.
  */
 export const INLINE_LINKER_SUPPORT = {
-  commit: "6f71470e",
-  commitDate: "2026-11-20",
-  // V7: checked again on 2026-11-26 with the public releases API — the newest release is still 0.9.98.3+809, without it
-  checkedOn: "2026-11-26",
+  commit: "38698a8e",
+  commitDate: "2026-11-21",
+  // checked again on 2026-12-15 (dev 1b20b609, public releases API): the newest release is still 0.9.98.3+809, without it
+  checkedOn: "2026-12-15",
   latestStable: "0.9.98.3+809",
   latestStableDate: "2026-11-02",
   supportedFrom: null as string | null,
@@ -44,6 +46,20 @@ export function inlineLinkerVersionNote(): string {
     ? `ציטוט בטקסט תלוי בגרסת אוצריא: הוא נתמך מגרסה ${s.supportedFrom} (בדיקה מ־${s.checkedOn}). בגרסה ישנה יותר הייבוא האישי ידחה אותו כסוג קישור לא מוכר — ואיתו את כל קובץ הקישורים של הספר, גם את הקישורים האחרים שבו.`
     : `ציטוט בטקסט תלוי בגרסת אוצריא: נכון ל־${s.checkedOn} הוא קיים רק בענף dev של אוצריא (commit ${s.commit}, ${s.commitDate}) ועדיין לא בגרסה שפורסמה. הגרסה היציבה האחרונה שנבדקה, ${s.latestStable} (${s.latestStableDate}), לא מכירה אותו, והייבוא האישי שלה ידחה אותו כסוג קישור לא מוכר — ואיתו את כל קובץ הקישורים של הספר, גם את הקישורים האחרים שבו (נבדק באוצריא 0.9.98.3, בדיקה חיה 16).`;
 }
+
+/**
+ * What an export that WRITES INLINE_LINKER records tells the user before anything is downloaded, and what the user confirms
+ * (export dialog, guided flow, `ExchangeState.saveExport`, headless `exportFiles`, the CLI): a stable Otzaria (0.9.98.3+809
+ * and any release before one that ships the type) rejects the WHOLE links file of the book for the one record, so the file
+ * does not import there at all. Never a silent export (OTZARIA_COMPATIBILITY, issue #23).
+ */
+export function inlineLinkerExportNotice(count: number): string {
+  const what = count === 1 ? 'קישור אחד מסוג "ציטוט בטקסט" ייכתב' : `${count.toLocaleString("he")} קישורים מסוג "ציטוט בטקסט" ייכתבו`;
+  return `${what} לקבצים שנוצרים עכשיו. ${inlineLinkerVersionNote()} אם אתם משתמשים בגרסה יציבה של אוצריא, בחרו בסוג אחר (למשל "הפניה") או ייצאו רק אחרי שתתקינו גרסת פיתוח שמכירה אותו.`;
+}
+
+/** The label of the confirmation the export asks for when it writes INLINE_LINKER records. */
+export const INLINE_LINKER_ACK_LABEL = "הבנתי: גרסה יציבה של אוצריא תדחה את הקבצים האלה, ואני מייצא אותם בכל זאת";
 
 /**
  * Whether a declared type means INLINE_LINKER in ANY spelling the app would read — the gate of the library

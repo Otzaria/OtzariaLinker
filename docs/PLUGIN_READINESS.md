@@ -52,7 +52,7 @@
 | `core.books()` | הספרים של המארח | `BooksPort.list` |
 | `core.runPair(engine, sourceKey, targetKey, options?)` | מריץ מנוע של זוג ומחזיר `{ result, exists }`: ההצעות, ומזהי ההצעות ששתי השורות שלהן כבר מקושרות אצל המארח | `runPair` (adapters), `linePairKey` (כלל השוויון היחיד) |
 | `core.approve(run, { minConfidence?, ids?, already? })` | הקישורים שאישור ההצעות כותב, בלי מה שכבר קיים ובלי כפילות (`already`: מה שנבחר בריצה של מנוע אחר). ברירת המחדל: רק "ודאית" | `linking/approve.ts` — **אותו קוד** שהאפליקציה מאשרת בו (`state/suggestions.ts` הועבר אליו) |
-| `core.exportFiles(links, { purpose? })` | קובצי `_links.json`, לפי כללי הייצוא. ברירת המחדל `private`: כללי הסנכרון של הספרייה הם אזהרות | `formats/links-json/export.ts` `planExport` → `validateExport` |
+| `core.exportFiles(links, { purpose?, acknowledgeInlineLinker? })` | קובצי `_links.json`, לפי כללי הייצוא. ברירת המחדל `private`: כללי הסנכרון של הספרייה הם אזהרות. ייצוא פרטי שכותב "ציטוט בטקסט" (`INLINE_LINKER`, רק בגרסת הפיתוח של אוצריא) זורק `export/inline-linker-unacknowledged` אלא אם `acknowledgeInlineLinker: true` (גרסה יציבה דוחה את כל הקובץ; `OTZARIA_COMPATIBILITY.md` §4) | `formats/links-json/export.ts` `planExport` → `validateExport` |
 | `core.save(plan)` | מוסר כל קובץ ל־`SavePort` | `SavePort` |
 
 ובחבילה (`OtzariaLinkerCore`, ‏`src/headless/plugin-entry.ts`): `forOtzaria({ books, call?, progress?, cancel? })` — הליבה מעל

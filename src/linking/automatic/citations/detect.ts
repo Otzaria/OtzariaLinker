@@ -356,6 +356,26 @@ export class CitationScanner {
           return this.emit(toks, line, { from: i, to: end, candidates: cands, name: m.entry.text, elems: this.last.elems, evidence: "strong", bracketed: false, ibid: "book", ibidOf: this.last.c.seq, form: "forward", numericName: false, m, ...(this.lastFar && { rule: "ibid-far" }) });
         }
       }
+      // "והמג"א (שם ב)", "הב"י [שם ד]", "ומג"א שם ב": "שם" opening the place after a name is the word (the place just cited), never the
+      // numeral 340. The same book as the last citation: its place with the deepest level replaced ("המג"א (תרלב ג) … והמג"א (שם ב)" is
+      // siman 632, ס"ק 2); another book, or none cited before: no place to take it from, so no citation at all (a link to siman 340 would be
+      // wrong; measured in שלמי כהן סוכה: 56 "high" links to siman 340 of the Mishna Berura and the Magen Avraham)
+      const shemAt = opensAt(toks, m.to) ? m.to + 1 : m.to;
+      if (isWord(toks[shemAt], "שם") && !closesAt(toks, shemAt + 1)) {
+        const bracketed = shemAt > m.to;
+        const last = this.ibidOn && this.last && (!this.lastFar || !this.last.c.ibid || this.last.c.ibid === "none") ? this.last : null;
+        const cands = last ? this.own(m.entry.targets).filter((c) => last.c.candidates.some((p) => p.book.key === c.book.key)) : [];
+        const addr = last && cands.length ? parseAddress(toks, shemAt + 1, { enclosed: bracketed }) : null;
+        const elems = last && addr ? mergeIbid(last.elems, addr.elems) : null;
+        if (!last || !addr || !elems) {
+          this.drop("ibid-shem-not-a-number");
+          // skipped whole (a bracket up to its end): left in the text, its "שם" would be read as the last citation's own place, of another book
+          let end = shemAt + 1;
+          if (bracketed) for (let k = 0; k < 6 && end < toks.length && !closesAt(toks, end); k++) end++;
+          return bracketed && end < toks.length ? end + 1 : shemAt + 1;
+        }
+        return this.emit(toks, line, { from: i, to: addr.to, candidates: cands, name: m.entry.text, elems, evidence: addr.evidence, bracketed, ibid: "partial", ibidOf: last.c.seq, form: "forward", numericName: false, m, ...(this.lastFar && { rule: "ibid-far" }) });
+      }
       // "ב"ח ח"מ סי' ר"ב", "טור או"ח סי' א": a part of the Tur / Shulchan Aruch after the name
       const sec = m.entry.targets.some((t) => t.section) ? null : sectionAt(toks, m.to);
       // "תנחומא, משפטים ב", "בזוה"ק בשלח (נב:)", "זוה"ק (כי תשא קפח.)": a named level of the book's own
@@ -2562,12 +2582,15 @@ const plainWordAt = (toks: readonly Tok[], i: number): boolean => {
 /** a part's name alone ("או"ח", "חושן משפט") */
 const isSaPartAlone = (name: string): boolean => Object.values(SA_PARTS).some((names) => names.includes(normTitle(name)));
 
-/** a word for responsa up to three words before toks[i] ("ובשו"ת חת"ס או"ח") */
+/** "בת' באר יצחק", "ת' מהר"ם": the notes' short word for responsa (not a name of a book by itself, so it is not in RESPONSA_WORD) */
+const RESPONSA_SHORT = /^[ובלד]{0,2}ת'$/;
+
+/** a word for responsa up to four words before toks[i] ("ובשו"ת חת"ס או"ח", "בשו"ת חתם סופר חלק או"ח", "ע' בת' באר יצחק או"ח") */
 function responsaWordBefore(toks: readonly Tok[], i: number): boolean {
-  for (let back = 1; back <= 3; back++) {
+  for (let back = 1; back <= 4; back++) {
     const t = before(toks, i, back);
     if (!t) return false;
-    if (t.kind === "word" && RESPONSA_WORD.test(wordShape(t))) return true;
+    if (t.kind === "word" && (RESPONSA_WORD.test(wordShape(t)) || RESPONSA_SHORT.test(wordShape(t)))) return true;
   }
   return false;
 }

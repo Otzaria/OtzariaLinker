@@ -1,7 +1,9 @@
 import type { SourceBook, SourceLine } from "../core/books";
+import { inlineLinkerExportNotice } from "../core/links/connection-type";
+import { LinkerError } from "../core/errors";
 import type { BookRef, Link } from "../core/links/model";
 import type { LineFacts, ValidationContext } from "../core/links/validate";
-import { planExport, type ExportPlan } from "../formats/links-json/export";
+import { inlineLinkerWritten, planExport, type ExportPlan } from "../formats/links-json/export";
 import { runPair, type LinkerAdapters } from "../linking/adapters";
 import { suggestionLinks } from "../linking/approve";
 import { CONFIDENCE_ORDER, ENGINES, type Confidence, type EngineId, type EngineResult, type Suggestion } from "../linking/automatic";
@@ -55,6 +57,12 @@ export interface ExportChoice {
    * rules are errors and a link that breaks them is held back, as in the app.
    */
   purpose?: "private" | "submission";
+  /**
+   * "ציטוט בטקסט" (INLINE_LINKER) is a type of Otzaria's development builds only: a stable Otzaria rejects the whole file that holds
+   * one. An export that WRITES such a record (private purpose only; "submission" holds it back) throws
+   * `export/inline-linker-unacknowledged` unless this is true — an explicit choice, never the default (issue #23).
+   */
+  acknowledgeInlineLinker?: boolean;
 }
 
 export interface LinkerCore {
@@ -129,7 +137,11 @@ export function createLinkerCore(a: LinkerAdapters): LinkerCore {
         lineCount: (book) => facts.get(book.key)?.length,
         purpose: choice.purpose ?? "private",
       };
-      return planExport(links, ctx);
+      const plan = planExport(links, ctx);
+      const inline = inlineLinkerWritten(plan).length;
+      if (inline && choice.acknowledgeInlineLinker !== true)
+        throw new LinkerError("export/inline-linker-unacknowledged", `${inlineLinkerExportNotice(inline)} לא נוצר כלום. אם זה מכוון, העבירו acknowledgeInlineLinker: true; אחרת הסירו את הקישורים האלה או ייצאו עם purpose: "submission".`, { count: inline });
+      return plan;
     },
 
     async save(plan) {

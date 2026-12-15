@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { CONNECTION_TYPES, INLINE_LINKER_SUPPORT, inlineLinkerVersionNote, isInlineLinkerType } from "../../../src/core/links/connection-type";
+import { CONNECTION_TYPES, INLINE_LINKER_ACK_LABEL, INLINE_LINKER_SUPPORT, inlineLinkerExportNotice, inlineLinkerVersionNote, isInlineLinkerType } from "../../../src/core/links/connection-type";
 import { ENGINE_OPTION_SPECS } from "../../../src/linking/automatic/option-specs";
 import type { BookRef, Link } from "../../../src/core/links/model";
 import { storedForm } from "../../../src/core/links/stored-form";
 import { recordToLink } from "../../../src/formats/links-json/convert";
-import { planExport } from "../../../src/formats/links-json/export";
+import { personalLinkRows } from "../../../src/formats/personal-csv";
+import { inlineLinkerWritten, planExport } from "../../../src/formats/links-json/export";
 import { parseLinksJson } from "../../../src/formats/links-json/parse";
 import { validateExport, validateLink, type LineFacts, type ValidationContext } from "../../../src/core/links/validate";
 import { qaAction } from "../../../src/linking/qa";
@@ -189,7 +190,8 @@ describe("INLINE_LINKER depends on the Otzaria version (no promise for every ver
 
   it("the support record says it is in no published release yet, and which release was checked", () => {
     expect(INLINE_LINKER_SUPPORT.supportedFrom).toBeNull();
-    expect(INLINE_LINKER_SUPPORT.commit).toBe("6f71470e");
+    // dev's history was rewritten after 2026-11-26: the same change is now 38698a8e on dev (6f71470e is no ancestor of dev any more)
+    expect(INLINE_LINKER_SUPPORT.commit).toBe("38698a8e");
     expect(INLINE_LINKER_SUPPORT.latestStable).toBe("0.9.98.3+809");
   });
 
@@ -198,7 +200,7 @@ describe("INLINE_LINKER depends on the Otzaria version (no promise for every ver
     expect(note).toMatch(/תלוי בגרסת אוצריא/);
     expect(note).toContain("dev");
     expect(note).toContain("0.9.98.3+809");
-    expect(note).toContain("2026-11-26"); // when it was checked (V7: measured again with the public releases API)
+    expect(note).toContain("2026-12-15"); // when it was checked (measured again with the public releases API and the code of dev)
     expect(note).toMatch(/עדיין לא בגרסה שפורסמה/);
     expect(note).not.toMatch(/בכל הגרסאות|כל גרסה|נתמך בכל/);
   });
@@ -228,3 +230,60 @@ describe("INLINE_LINKER depends on the Otzaria version (no promise for every ver
   });
 });
 const TECH_WORDS_INLINE = /ref_[12]|heRef|anchor_src_hash|Conection|path_2|הגנרטור/;
+
+/*
+ * Issue #23, the export gate (the confirmation itself: tests/integration/state/inline-linker-export-gate.test.ts, the headless core and the CLI).
+ * `inlineLinkerWritten` is what every export path asks about: the INLINE_LINKER records a plan WRITES.
+ */
+describe("inlineLinkerWritten: what a plan writes of the type", () => {
+  const priv = { ...ctx, purpose: "private" as const, lineCount: () => 1000 };
+  const fresh = link({ id: "n", provenance: "user", status: "new", heRef2: "ברכות ב." });
+
+  it("a private plan lists the new citation; the library plan (the default) lists none, because it holds the type back", () => {
+    expect(inlineLinkerWritten(planExport([fresh], priv)).map((l) => l.id)).toEqual(["n"]);
+    expect(inlineLinkerWritten(planExport([fresh], { ...ctx, lineCount: () => 1000 }))).toEqual([]);
+    expect(inlineLinkerWritten(planExport([fresh], { ...ctx, purpose: "submission", lineCount: () => 1000 }))).toEqual([]);
+  });
+
+  it("an imported record that is written back untouched counts too: the file that holds it is rejected by a stable Otzaria as well", () => {
+    const [imported] = parseLinksJson(JSON.stringify([{ line_index_1: 12, start: 40, end: 52, path_2: "ברכות.txt", line_index_2: 87, heRef_2: "ברכות ב.", "Conection Type": "INLINE_LINKER" }])).records.map((r, i) => recordToLink(r, i, MINE, () => BERACHOT, `f${i}`).link);
+    expect(inlineLinkerWritten(planExport([imported!], priv))).toHaveLength(1);
+  });
+
+  it("an ordinary reference, and a deleted citation, are not counted", () => {
+    expect(inlineLinkerWritten(planExport([link({ id: "r", declaredType: "reference", anchor: undefined, provenance: "user", status: "new", heRef2: "ברכות ב." })], priv))).toEqual([]);
+    expect(inlineLinkerWritten(planExport([{ ...fresh, status: "deleted" }], priv))).toEqual([]);
+  });
+
+  it("the spelling in Hebrew counts too", () => {
+    expect(inlineLinkerWritten(planExport([link({ id: "h", declaredType: "ציטוט בטקסט", provenance: "user", status: "new", heRef2: "ברכות ב." })], priv))).toHaveLength(1);
+  });
+});
+
+describe("the notice an export of the type shows", () => {
+  it("says how many, that a stable Otzaria rejects the file, and names the newest stable release that lacks the type", () => {
+    const one = inlineLinkerExportNotice(1);
+    expect(one).toContain("קישור אחד");
+    expect(one).toContain("0.9.98.3+809");
+    expect(one).toMatch(/ידחה אותו כסוג קישור לא מוכר/);
+    expect(one).toMatch(/בחרו בסוג אחר/);
+    expect(inlineLinkerExportNotice(2500)).toContain("קישורים");
+    expect(inlineLinkerExportNotice(2500)).toContain((2500).toLocaleString("he"));
+  });
+
+  it("the confirmation is worded as the user's own decision", () => {
+    expect(INLINE_LINKER_ACK_LABEL).toContain("גרסה יציבה");
+    expect(INLINE_LINKER_ACK_LABEL).toContain("אני מייצא");
+  });
+});
+
+describe("no other export path carries the type either", () => {
+  it("the personal library's links.csv has words for commentary and translation only: an INLINE_LINKER row is skipped with its reason", () => {
+    const mine = book("ספר שלי", { origin: "personal" });
+    const official = book("ברכות", { origin: "otzaria" });
+    const l = link({ source: { book: mine, line: 3 }, target: { book: official, line: 2 } });
+    const { rows, skipped } = personalLinkRows([l], { isPersonal: (b) => b.key === mine.key, isOfficial: (b) => b.key === official.key, contentLine: () => true, positionOf: () => "ב." });
+    expect(rows).toEqual([]);
+    expect(skipped.map((x) => x.code)).toEqual(["csv/type"]);
+  });
+});
