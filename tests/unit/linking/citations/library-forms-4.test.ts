@@ -312,6 +312,22 @@ describe("a commentator on the Gemara, as notes write it", () => {
   it(`"שם" is never the number 340`, () => {
     expect(loc(scan([`כמ"ש בתפארת ישראל פט"ז שם`])[0])).toBe("perek:16");
   });
+  // the spot check of 2026-12-15 on the official database: "והמג"א (שם ב)" and "והמשנ"ב (שם מג)" were siman 340 (שם read as a numeral) and
+  // linked to the wrong siman at "certain"
+  it(`"והמג"א (שם ב)": "שם" opening the place after a name is the word, not the siman 340 — the same book's place just cited, deepest level replaced`, () => {
+    const cs = scan([`ודעת המג"א (תרלב ג) כך. והמג"א (שם ב) הקשה`]);
+    expect(cs.map(loc)).toEqual(["?:632 ?:3", "?:632 ?:2"]);
+    expect(scan([`ודעת המג"א (תרלב ג) כך. והמג"א [שם ד] הקשה`]).map(loc)).toEqual(["?:632 ?:3", "?:632 ?:4"]);
+    expect(scan([`ודעת המג"א (תרלב ג) כך. והמג"א (שם ס"ק ד) הקשה`]).map(loc)).toEqual(["?:632 ?:3", "?:632 sk:4"]);
+    // without a bracket: "ומג"א שם ב" is the place just cited, never the siman 340
+    expect(scan([`ודעת המג"א (תרלב ג) כך. ומג"א שם ב הקשה`]).map(loc).every((x) => x.startsWith("?:632"))).toBe(true);
+  });
+  it(`"והמג"א (שם ב)" with no place cited before it, or after another book: no citation, never the siman 340`, () => {
+    expect(scan([`והמג"א (שם ב) הקשה`])).toHaveLength(0);
+    expect(scan([`ומג"א שם ב הקשה`])).toHaveLength(0);
+    const cs = scan([`ודעת הב"ש (סי' תרלב ס"ק ג) כך. והמג"א (שם ב) הקשה`]);
+    expect(cs.map(books)).toEqual([["bs"]]);
+  });
   it(`"והב"י [או"ח סימן ג]": the part of a work on the Tur in a bracket after its name`, () => {
     const sc = new CitationScanner(AliasIndex.build([...CATALOG, book("by", "בית יוסף", "sefaria", ['ב"י'])]), "src", {}, "ספר כלשהו", NamedUnitIndex.build([]));
     sc.scanLine(0, `וכן כתב והב"י [או"ח סימן ג] בשם`, null);

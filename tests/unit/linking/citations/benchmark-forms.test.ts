@@ -161,6 +161,14 @@ describe("guards from the hand check of new references (LIBRARY_BENCHMARK §4.3)
     expect(scan(['ובשו"ת חת"ס או"ח סי\' ס"ב כתב'])).toHaveLength(0);
     expect(books(scan(['ובשו"ע או"ח סי\' ס"ב כתב'])[0])).toEqual(["sa-oc"]);
   });
+  // the spot check of 2026-12-15: "שו"ת חתם סופר חלק או"ח סימן קצ"ב" and "ע' בת' באר יצחק האה"ע סי' ד'" were linked to the Shulchan Aruch at "certain"
+  it("…also when the work's name is longer than two words, or responsa are written \"בת'\"", () => {
+    expect(scan(['וכבר העיר ע"ז בשו"ת חתם סופר חלק או"ח סימן קצ"ב וא"ת'])).toHaveLength(0);
+    expect(scan(['ע\' בת\' באר יצחק או"ח סי\' ד\' ובמה'])).toHaveLength(0);
+    expect(scan(["ועיין ת' באר יצחק או\"ח סי' ד' ובמה"])).toHaveLength(0);
+    // …but the Shulchan Aruch named by itself, with words of other works further back, stays
+    expect(books(scan(['וכתב בשו"ת חתם סופר דברים רבים בענין זה ועיין שו"ע או"ח סי\' ס"ב'])[0])).toEqual(["sa-oc"]);
+  });
   it("a count after the numbers, or a quantifier before an everyday title, is no place", () => {
     expect(scan(["אם ישב בשבת ח' ימים"])).toHaveLength(0);
     expect(scan(["וזה נעשה בשני דברים א' בתחלת המחשבה"])).toHaveLength(0);
