@@ -287,7 +287,7 @@ function regexFinder(regex: RegExp, options: PatternOptions, all: boolean): Find
   const gematria = options.gematria !== false;
   return (text, line, pos) => {
     const out: (Match | { line: number; reason: Reason })[] = [];
-    const map = visibleMap(text);
+    const map = visibleMap(text, { doubleApostropheIsGershayim: true });
     regex.lastIndex = 0;
     for (const m of map.text.matchAll(regex)) {
       if (!m[0].length) continue;
@@ -311,7 +311,7 @@ function regexFinder(regex: RegExp, options: PatternOptions, all: boolean): Find
 /** A template (a preset, or the user's own with placeholders): every group says what its part is. */
 function templateFinder(regex: RegExp, groups: readonly GroupSpec[], all: boolean, chain: boolean, stats: { notNumbers: number; samples: string[] }): Finder {
   return (text, line, pos) => {
-    const map = visibleMap(text);
+    const map = visibleMap(text, { doubleApostropheIsGershayim: true });
     const vis = map.text;
     regex.lastIndex = 0;
     const out: Match[] = [];
