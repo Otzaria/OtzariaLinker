@@ -10,6 +10,7 @@ import { useStore } from "../context";
 import { Icon } from "../icons/icon";
 import { activatable, rovingKeys, rovingTabIndex } from "../keyboard";
 import { sourceNameText } from "../shell/file-name";
+import { roleKindOf, roleNote } from "../../state/roles";
 import { defaultFormValues, toEngineOptions, type FormValues } from "../../linking/automatic/option-specs";
 import { EngineOptions, EssentialOptions } from "./engine-options";
 import { BookChecklist } from "./book-checklist";
@@ -295,6 +296,7 @@ function RunForm({ onDone, onCancel }: { onDone: () => void; onCancel: (() => vo
               <span>{t ? store.refOf(t).title : `בחרו ספר בחלונית "${store.roles.value.target.name}"`}</span>
             </div>
           )}
+          <p class="muted role-note">{roleNote(roleKindOf(engine))}</p>
           {multiEligible && (
             <>
               <details class="held more-targets">

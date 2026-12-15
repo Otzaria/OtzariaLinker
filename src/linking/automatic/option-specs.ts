@@ -92,7 +92,7 @@ function lineFilterSpecs(stripDefault: boolean, essential: boolean): OptionSpec[
     {
       kind: "select",
       key: "lineFilter",
-      label: "אילו שורות של הספר המקשר נכנסות",
+      label: "אילו שורות של ספר המקור נכנסות",
       default: "",
       choices: LINE_FILTER_CHOICES,
       ...(essential && { essential: true }),
@@ -124,8 +124,8 @@ const RANGE_CHOICES = [
   ["next-match", "עד לפני ההתאמה הבאה"],
 ] as const;
 const RUN_RANGE_SPECS: readonly OptionSpec[] = [
-  { kind: "select", key: "sourceRange", label: "טווח בספר המקשר", default: "engine", choices: RANGE_CHOICES, hint: "\"עד לפני ההתאמה הבאה\": כל קישור מכסה את השורות שאחריו, עד השורה שלפני ההצעה הבאה של ההרצה או עד כותרת. כמו \"טווח במקור\" בגרסה 3." },
-  { kind: "select", key: "targetRange", label: "טווח בספר שאליו מקשרים", default: "engine", choices: RANGE_CHOICES, hint: "\"שורה אחת בלבד\" מבטל את הטווח שהשיטה מציעה (למשל פרק שלם). בספר של ספריא לא נכתב טווח בכל מקרה." },
+  { kind: "select", key: "sourceRange", label: "טווח בספר המקור", default: "engine", choices: RANGE_CHOICES, hint: "\"עד לפני ההתאמה הבאה\": כל קישור מכסה את השורות שאחריו, עד השורה שלפני ההצעה הבאה של ההרצה או עד כותרת. כמו \"טווח במקור\" בגרסה 3." },
+  { kind: "select", key: "targetRange", label: "טווח בספר היעד", default: "engine", choices: RANGE_CHOICES, hint: "\"שורה אחת בלבד\" מבטל את הטווח שהשיטה מציעה (למשל פרק שלם). בספר של ספריא לא נכתב טווח בכל מקרה." },
 ];
 
 export const ENGINE_OPTION_SPECS: Readonly<Record<EngineId, readonly OptionSpec[]>> = {

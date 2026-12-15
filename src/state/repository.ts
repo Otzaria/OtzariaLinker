@@ -209,7 +209,7 @@ export function repoStatus(r: RepoRow | undefined): string {
 
 /** The analysis as a CSV for a person (Excel): one row per book; the counts of a book that was not read are empty, not 0. */
 export function repoReportCsv(books: readonly SourceBook[], rows: ReadonlyMap<string, RepoRow>, source: string): string {
-  const head = ["מקור", "ספר", "שורות", "קישורים", "יוצאים", "נכנסים", "ספרים מקושרים", "קישורים מסומנים", "שורות תוכן", "שורות בלי קישור", "מצב"];
+  const head = ["קובץ או מסד", "ספר", "שורות", "קישורים", "יוצאים", "נכנסים", "ספרים מקושרים", "קישורים מסומנים", "שורות תוכן", "שורות בלי קישור", "מצב"];
   const lines = books.map((b) => {
     const r = rows.get(b.key);
     const ok = r && !r.unavailable ? r : undefined;
