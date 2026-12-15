@@ -756,7 +756,7 @@ export class AppStore {
     const later = kept ? ", והיא תוצע שוב גם בפתיחה הבאה של הכלי" : " (השמירה האוטומטית בדפדפן אינה פעילה, ולכן אחרי סגירת החלון היא לא תהיה)";
     this.notify(opts.save ? "info" : "warning", opts.save ? `הכלי אופס. הפרויקט ירד לקובץ. ליתר ביטחון, אם ההורדה לא הצליחה, העבודה (${count} קישורים והחלטות) נשמרה גם בצד: אפשר להחזיר אותה בכפתור כאן${later}.` : `הכלי אופס. העבודה שלא נשמרה (${count} קישורים והחלטות) נשמרה בצד: אפשר להחזיר אותה בכפתור כאן${later}.`, undefined, {
       label: "החזרת העבודה",
-      run: () => (void this.recoveryQueue?.take(unsaved), this.openProject("העבודה שאופסה", unsaved)),
+      run: () => void (this.loadProject("העבודה שאופסה", unsaved) && this.recoveryQueue?.take(unsaved)),
     }, true);
     return true;
   }
@@ -2075,13 +2075,19 @@ export class AppStore {
   }
 
   /**
-   * Opens a saved project, replacing the current links (one undo step back to what was there).
+   * Opens a saved project, replacing the current links (one undo step back to what was there). False when the text is not a
+   * project this version can read: a notice says why, and nothing changed.
    *
    * Over work that was not saved, that work is kept (#41 B21): in the browser's recovery queue — so a
    * refresh offers it again — and in a notice whose action brings it back. Undo works too, but only until
    * the tab is closed or refreshed.
    */
   openProject(path: string, text: string): void {
+    this.loadProject(path, text);
+  }
+
+  /** openProject, saying whether it opened: false when the text is no project this version can read (a notice says why, nothing changed). */
+  private loadProject(path: string, text: string): boolean {
     const ls0 = this.linkState.peek();
     const unsaved = this.dirty.peek() && (ls0.links.size > 0 || ls0.altToc.size > 0 || ls0.rejected.size > 0) ? this.projectText() : null;
     let p;
@@ -2089,7 +2095,8 @@ export class AppStore {
     try {
       p = parseProject(text, unbound);
     } catch (err) {
-      return void this.notify("error", `"${path}": ${(err as Error).message}`);
+      this.notify("error", `"${path}": ${(err as Error).message}`);
+      return false;
     }
     // the project's records of its books first: a book's saved edition decides which open book its links bind to (V7 §1.1)
     const records = new Map<string, BookRecord>();
@@ -2144,7 +2151,7 @@ export class AppStore {
       const n = recoverableCount(unsaved);
       this.notify("warning", `העבודה הקודמת לא נשמרה (${n.toLocaleString("he")} קישורים והחלטות), והפרויקט "${path}" נפתח במקומה. היא נשמרה בצד: אפשר להחזיר אותה בכפתור כאן${kept ? ", והיא תוצע שוב גם בפתיחה הבאה של הכלי" : " (השמירה האוטומטית בדפדפן אינה פעילה, ולכן אחרי סגירת החלון היא לא תהיה)"}.`, undefined, {
         label: "החזרת העבודה הקודמת",
-        run: () => (void this.recoveryQueue?.take(unsaved), this.openProject("העבודה הקודמת", unsaved)),
+        run: () => void (this.loadProject("העבודה הקודמת", unsaved) && this.recoveryQueue?.take(unsaved)),
       });
     }
     this.noticeChangedBooks();
@@ -2152,6 +2159,7 @@ export class AppStore {
     const snapshots = [...new Set([...p.libraryFiles.map((f) => f.title), ...p.links.filter((l) => l.provenance === "file").map((l) => l.source.book.title)])];
     if (snapshots.length)
       this.notify("info", `בפרויקט יש עותק של קובצי הקישורים של ${snapshots.length === 1 ? `"${snapshots[0]}"` : `${snapshots.length} ספרים`} מהספרייה. לפני ייצוא שלהם טענו אותם שוב מהספרייה (הכלי יוודא שהם לא השתנו), או אשרו בחלון הייצוא שהעותק העדכני.`, snapshots.length > 1 ? snapshots.slice(0, 50) : undefined);
+    return true;
   }
 
   /** The browser autosave, while startAutosave runs: what the last write did (V7 §1.2: the user sees whether the work is kept). */
@@ -2192,33 +2200,56 @@ export class AppStore {
       if (idle !== undefined) g.cancelIdleCallback?.(idle);
       idle = g.requestIdleCallback(() => ((idle = undefined), run()), { timeout: AUTOSAVE_IDLE_TIMEOUT_MS });
     };
+    /** a write is waiting for its delay or for an idle moment (flush, below, writes it at once) */
+    let waiting = false;
+    const write = () => {
+      waiting = false;
+      const ls = this.linkState.peek();
+      if (ls.revision === written) return void (this.autosave.value = "saved");
+      written = ls.revision;
+      const empty = ls.links.size === 0 && ls.altToc.size === 0 && ls.rejected.size === 0;
+      (empty ? kv.delete(KEY) : kv.set(KEY, this.projectText())).then(
+        () => {
+          if (written === ls.revision) this.autosave.value = "saved";
+          reported = false;
+        },
+        (err: unknown) => {
+          // storage blocked or full: the next change tries again, and the user hears of it once (not per change)
+          written = -1;
+          this.autosave.value = "failed";
+          this.log.error("autosave.failed", String((err as Error | undefined)?.message ?? err));
+          if (!reported) this.notify("warning", "השמירה האוטומטית בדפדפן נכשלה (ייתכן שהאחסון מלא או חסום). העבודה עדיין פתוחה כאן — שמרו את הפרויקט לקובץ כדי לא לאבד אותה.");
+          reported = true;
+        },
+      );
+    };
     const stop = effect(() => {
       const rev = this.linkState.value.revision;
       if (first) return void (first = false);
       clearTimeout(timer);
       this.autosave.value = "pending";
-      timer = setTimeout(() => whenIdle(() => {
-        const ls = this.linkState.peek();
-        if (ls.revision === written) return void (this.autosave.value = "saved");
-        written = ls.revision;
-        const empty = ls.links.size === 0 && ls.altToc.size === 0 && ls.rejected.size === 0;
-        (empty ? kv.delete(KEY) : kv.set(KEY, this.projectText())).then(
-          () => {
-            if (written === ls.revision) this.autosave.value = "saved";
-            reported = false;
-          },
-          (err: unknown) => {
-            // storage blocked or full: the next change tries again, and the user hears of it once (not per change)
-            written = -1;
-            this.autosave.value = "failed";
-            this.log.error("autosave.failed", String((err as Error | undefined)?.message ?? err));
-            if (!reported) this.notify("warning", "השמירה האוטומטית בדפדפן נכשלה (ייתכן שהאחסון מלא או חסום). העבודה עדיין פתוחה כאן — שמרו את הפרויקט לקובץ כדי לא לאבד אותה.");
-            reported = true;
-          },
-        );
-      }), delayMs);
+      waiting = true;
+      timer = setTimeout(() => whenIdle(write), delayMs);
       void rev;
     });
+    /*
+     * A tab that is closed, hidden or killed inside the delay (and the idle wait, up to AUTOSAVE_IDLE_TIMEOUT_MS) would take its
+     * last edits with it: the next start offered the work as it was a moment before, with no word (final stabilisation round).
+     * The write a hidden or departing page has waiting is done at once. "hidden" comes first when a tab is closed or switched
+     * away, "pagehide" when the page is unloaded; either may be all a browser sends, and a second one finds nothing waiting.
+     */
+    const flush = () => {
+      if (!waiting) return;
+      clearTimeout(timer);
+      if (idle !== undefined) (g.cancelIdleCallback?.(idle), (idle = undefined));
+      write();
+    };
+    const onHidden = () => {
+      if ((globalThis as { document?: { visibilityState?: string } }).document?.visibilityState === "hidden") flush();
+    };
+    const page = globalThis as { addEventListener?: (t: string, f: () => void) => void; removeEventListener?: (t: string, f: () => void) => void; document?: { addEventListener?: (t: string, f: () => void) => void; removeEventListener?: (t: string, f: () => void) => void } };
+    page.addEventListener?.("pagehide", flush);
+    page.document?.addEventListener?.("visibilitychange", onHidden);
     /*
      * What a crash, refresh or closed tab left behind is offered once the app starts empty. An offer the
      * user did not answer (they went on working without restoring or dismissing it) is kept aside
@@ -2263,7 +2294,13 @@ export class AppStore {
       this.recovery.value = {
         links: recoverableCount(text),
         // the restored work is the project now (this window's autosave keeps it); the other offers wait for the next start
-        restore: () => (void take(text), this.openProject("שמירה אוטומטית", text), (this.recovery.value = null)),
+        // taken out of the queue only once it opened: a text this version cannot read (a newer project version, left in the browser by
+        // another build of the tool) stays offered, with the reason shown, instead of being deleted by the attempt
+        restore: () => {
+          if (!this.loadProject("שמירה אוטומטית", text)) return;
+          void take(text);
+          this.recovery.value = null;
+        },
         dismiss: () => (void take(text), offer(rest)),
       };
     };
@@ -2306,7 +2343,7 @@ export class AppStore {
       },
       () => {},
     );
-    return () => (clearTimeout(timer), idle !== undefined && g.cancelIdleCallback?.(idle), stop(), (this.recoveryQueue = null));
+    return () => (clearTimeout(timer), idle !== undefined && g.cancelIdleCallback?.(idle), page.removeEventListener?.("pagehide", flush), page.document?.removeEventListener?.("visibilitychange", onHidden), stop(), (this.recoveryQueue = null));
   }
 
   /* ---------------- notices and tasks ---------------- */
