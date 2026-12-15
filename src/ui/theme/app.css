@@ -155,9 +155,10 @@ progress { accent-color: var(--primary); width: 120px; height: 6px; }
 /* V7 §3.7: a filter by file or database next to the search; the ticked books above, with a quick remove (numbered when the order matters) */
 .pick-filters { display: flex; flex-wrap: wrap; gap: 6px; }
 .pick-filters input { flex: 1 1 12rem; min-width: 0; }
-.picked, .target-list { margin: 0; padding-inline-start: 0; list-style: none; display: grid; gap: 2px; font-size: var(--fs-sm); }
-.picked.ordered, .target-list { padding-inline-start: 1.5em; list-style: decimal; }
-.picked li, .target-list li { display: flex; gap: 6px; align-items: center; overflow-wrap: anywhere; }
+/* scoped to the <ol>: a bare `.picked` also matched the reader's `.ln.picked` and shrank a picked line to --fs-sm (issue #55) */
+ol.picked, .target-list { margin: 0; padding-inline-start: 0; list-style: none; display: grid; gap: 2px; font-size: var(--fs-sm); }
+ol.picked.ordered, .target-list { padding-inline-start: 1.5em; list-style: decimal; }
+ol.picked li, .target-list li { display: flex; gap: 6px; align-items: center; overflow-wrap: anywhere; }
 .target-role { margin-inline-start: 6px; cursor: default; }
 .target-role.primary { background: var(--secondary-container); color: var(--on-secondary-container); border-color: var(--secondary); }
 .add-targets > summary { cursor: pointer; font-size: var(--fs-sm); }
