@@ -26,7 +26,9 @@ afterAll(() => void (path && closeSync(fd)));
 describe.runIf(path)("alt_toc in the real seforim.db (read-only)", () => {
   async function structuresOf(title: string) {
     const reader = await OtzariaDbReader.open(source!);
-    const book = (await reader.books()).find((b) => b.title === title)!;
+    // the 2026-12-14 database writes the abbreviation mark of "רס״ג" as gershayim (U+05F4); older ones had none: compare without either
+    const bare = (t: string) => t.replace(/["\u05F4\u201D]/g, "");
+    const book = (await reader.books()).find((b) => bare(b.title) === bare(title))!;
     expect(book.source).not.toMatch(/sefaria/i);
     const index = new Map((await reader.lineEntries(book.id)).map((e) => [e.id, e.index]));
     return (await readAltToc(reader.file, book.id, (id) => index.get(id)))!;

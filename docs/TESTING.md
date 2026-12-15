@@ -190,7 +190,7 @@ fast-check משמש איפה שיש אינווריאנטה שקל לנסח וש�
 **דילוג אינו שקט.** ב־CI, ה־job `tests` כותב דוח JSON לכל סוג (unit, integration, contracts), ו־
 `scripts/ci/skipped-tests.mjs` מדפיס כל קובץ שדולג, כמה בדיקות, ואיזה משתנה חסר לו (גם בסיכום של הריצה ב־Actions).
 הוא **מכשיל** את הצעד כש: קובץ `*.local.test.ts` דולג אף שכל משתני התנאי שלו מוגדרים (התנאי שלו שבור). משתני התנאי הם כל משתנה סביבה שתנאי `runIf`/`skipIf` בקובץ קורא, ישירות או דרך קבוע (`V7_PERF`, `TITLE_FIT_SAMPLE` ולא רק `OTZARIA_*`), או מה שהערת `// gated-by: A B` בקובץ מונה; דילוג כשאחד מהם חסר הוא צפוי; קובץ שאינו
-תלוי נתונים דולג בלי `.skip`/`.todo`/`skipIf`/`runIf` בקוד שלו; או דוח חסר. מקומית:
+תלוי נתונים דולג בלי `.skip`/`.todo`/`skipIf`/`runIf` בקוד שלו; או דוח חסר. קובץ נתונים **בלי אף בדיקה** (`v7-load-staged` ו־`v7-robustness` רושמים בדיקה לכל שלב של `OTZARIA_LOAD_STAGES` / `OTZARIA_ROBUST_STAGES`) מופיע כשורה `SKIPPED 0/0` עם המשתנה שחסר לו, ונכשל אם כל משתני התנאי שלו מוגדרים. מקומית:
 
 ```powershell
 npx vitest run tests/integration --reporter=default --reporter=json --outputFile=reports/integration.json

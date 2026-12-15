@@ -187,6 +187,23 @@ describe("scripts/ci/skipped-tests.mjs", () => {
     expect(all.status).toBe(1);
   });
 
+  // QA beta.1: v7-load-staged and v7-robustness register one test per stage of OTZARIA_LOAD_STAGES / OTZARIA_ROBUST_STAGES, so without the
+  // variable the file has NO test at all: it "passed" with 0 assertions and the report never named it (97 skips listed, 2 files hidden)
+  it("a local-data file with no registered test is listed with the variable it waits for, and fails when that variable is set", () => {
+    const STAGED = "tests/integration/state/v7-load-staged.local.test.ts";
+    const missing = run([report({ [STAGED]: [], [PLAIN]: ["passed"] })], { OTZARIA_DB: "/x.db" });
+    expect(missing.status, missing.stderr).toBe(0);
+    expect(missing.stdout).toContain(`SKIPPED   0/0   ${STAGED} — no test registered (one is made per stage): needs local data: OTZARIA_LOAD_STAGES not set (set: OTZARIA_DB)`);
+    expect(missing.stdout).toContain("Tests run: 1. Tests skipped: 0 in 1 file(s).");
+    const set = run([report({ [STAGED]: [] })], { OTZARIA_DB: "/x.db", OTZARIA_LOAD_STAGES: "10" });
+    expect(set.status).toBe(1);
+    expect(set.stderr).toContain(`${STAGED}: no test was registered although its gate variables are set`);
+  });
+
+  it("an ordinary file with no registered test is not the script's business", () => {
+    expect(run([report({ [PLAIN]: [] })]).status).toBe(0);
+  });
+
   it("fails when a report is missing (the test step did not run)", () => {
     const r = run([join(dir, "missing.json")]);
     expect(r.status).toBe(1);
