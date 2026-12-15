@@ -78,4 +78,34 @@ describe("PersonalCsvState — scale (QA round 2, D)", () => {
   }, 60_000);
 });
 
+describe("PersonalCsvState — the place of the target as the repository's build reads it (stability round E, Issue #46)", () => {
+  const P: BookRef = { key: "p:1", title: "פירוש", origin: "personal" };
+  const O: BookRef = { key: "o:1", title: "מגילה", origin: "otzaria" };
+  const prepare = async (headings: { line: number; level: number; text: string }[], targetLines: number[]) => {
+    const links: Link[] = targetLines.map((t, i) => ({ id: `l${i}`, status: "new", provenance: "user", source: { book: P, line: i }, target: { book: O, line: t }, declaredType: "source", heRef2: "" }) as Link);
+    const host = {
+      allLinks: { value: links },
+      bookOf: (r: BookRef) => ({ key: r.key, title: r.title, lineCount: 10 }),
+      isLibrarySource: (id: string) => id === "o",
+      notify: () => {},
+      runTask: async (_l: string, run: (o: object) => Promise<unknown>) => run({}),
+    } as unknown as PersonalCsvHost;
+    const service = { headings: async () => headings, lines: async () => Array.from({ length: 10 }, (_, i) => ({ index: i, text: "ביאור", heading: null })) };
+    return (await new PersonalCsvState(host, service as never, { save: () => {} }).prepare())!;
+  };
 
+  it("a daf is written as the repository writes it, \"י.\", not as the official heading \"דף י.\" (its build adds the word itself)", async () => {
+    const bundle = await prepare([{ line: 0, level: 2, text: "דף י." }, { line: 10, level: 2, text: "דף י:" }], [3, 12]);
+    expect(bundle.problems).toEqual([]);
+    expect(bundle.files.flatMap((f) => parsePersonalLinksCsv(f.text).rows.map((r) => r.position))).toEqual(["י.", "י:"]);
+  });
+
+  it("a heading that names more than one place of the target book is not a place: the link is left out, with the reason", async () => {
+    // "פרק ג" under 3 sections of the book: the importer would take the first, the build cannot tell which
+    const heads = [{ line: 0, level: 2, text: "חלק א" }, { line: 1, level: 3, text: "פרק ג" }, { line: 20, level: 2, text: "חלק ב" }, { line: 21, level: 3, text: "פרק ג" }, { line: 40, level: 2, text: "חלק ג" }];
+    const bundle = await prepare(heads, [2, 22, 60]);
+    expect(bundle.skipped.map((s) => s.code)).toEqual(["csv/ambiguous-position", "csv/ambiguous-position"]);
+    expect(bundle.rows).toBe(1);
+    expect(bundle.files.flatMap((f) => parsePersonalLinksCsv(f.text).rows.map((r) => r.position))).toEqual(["חלק ג"]);
+  });
+});

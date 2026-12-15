@@ -45,6 +45,8 @@ export interface PersonalExportContext {
   contentLine(book: BookRef, line: number): boolean;
   /** the heading of the place in the official book that the side names, or null when the book has no heading for it */
   positionOf(side: LinkSide): string | null;
+  /** true when the heading positionOf gives for the side names more than one place of that book (the file names a place by its heading alone) */
+  ambiguousPosition?(side: LinkSide): boolean;
   /** the library folder id of a personal book whose name is not unique */
   categoryOf?(book: BookRef): number | undefined;
   /** how many lines the book has: a range `end` read from a file never walks past it (default: MAX_RANGE_LINES) */
@@ -54,7 +56,7 @@ export interface PersonalExportContext {
 /** The longest range walked when the book's length is not known (formats may import only core, so this is not linking/coverage's cap). */
 const MAX_RANGE_LINES = 5_000_000;
 
-export type PersonalSkipCode = "csv/deleted" | "csv/ends" | "csv/type" | "csv/direction" | "csv/source-line" | "csv/no-position";
+export type PersonalSkipCode = "csv/deleted" | "csv/ends" | "csv/type" | "csv/direction" | "csv/source-line" | "csv/no-position" | "csv/ambiguous-position";
 
 export interface PersonalSkip {
   link: Link;
@@ -107,6 +109,10 @@ export function personalLinkRows(links: readonly Link[], ctx: PersonalExportCont
     const position = ctx.positionOf(other);
     if (!position) {
       skip(l, "csv/no-position", `בספר "${other.book.title}" אין כותרת למקום של שורה ${other.line + 1}, והקובץ מזהה את היעד לפי כותרת.`);
+      continue;
+    }
+    if (ctx.ambiguousPosition?.(other)) {
+      skip(l, "csv/ambiguous-position", `הכותרת "${position}" מופיעה בספר "${other.book.title}" יותר מפעם אחת, והקובץ מזהה את היעד לפי כותרת בלבד: הקישור לא נכתב, כדי שלא יצביע על המקום הלא נכון. אפשר ליצור אותו כקישור ב־_links.json רגיל.`);
       continue;
     }
     let any = false;
