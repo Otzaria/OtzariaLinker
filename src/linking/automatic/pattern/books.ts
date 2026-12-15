@@ -122,6 +122,16 @@ function otherBefore(before: string, targetTitle: string, targetKinds: ReadonlyS
   for (let j = Math.max(0, i - 2); j <= i; j++) {
     if (/^[ובלמד]{0,2}(?:הלכות|הל')$/.test(words[j]!) && words[j + 1] && !titleHasHilchot(targetTitle, words[j + 1]!)) return `${words[j]} ${words[j + 1]}`;
   }
+  const named = bookNamedBefore(words, i);
+  return named === undefined ? undefined : bookMatches(named, targetTitle) ? undefined : named;
+}
+
+/**
+ * The book or tractate named right before a reference, looking back over filler words ("לעיל", "עיין") and over the location parts
+ * of that book's own reference ("נזיר פ"ז דף כה"); undefined when the words before it name none of the lists' books.
+ */
+function bookNamedBefore(words: readonly string[], from: number): string | undefined {
+  let i = from;
   for (let steps = 0; i >= 0 && steps < 6; i--, steps++) {
     const w = words[i]!;
     if (withoutPrefixes(w).some((x) => FILLER_KEYS.has(x))) continue;
@@ -132,7 +142,7 @@ function otherBefore(before: string, targetTitle: string, targetKinds: ReadonlyS
       if (!cand) continue;
       for (const x of withoutPrefixes(cand)) {
         const k = bookKey(x);
-        if (TRACTATE_KEYS.has(k) || BOOK_KEYS.has(k)) return bookMatches(x, targetTitle) ? undefined : x;
+        if (TRACTATE_KEYS.has(k) || BOOK_KEYS.has(k)) return x;
       }
     }
     // the location parts of the other book's own reference: "נזיר פ"ז דף כה", "שבת דף כג"
@@ -140,6 +150,54 @@ function otherBefore(before: string, targetTitle: string, targetKinds: ReadonlyS
     return undefined;
   }
   return undefined;
+}
+
+/** how many words before a reference are searched for the target's name */
+const NAME_WINDOW = 5;
+
+/**
+ * Does the text right before a reference NAME the target ("בשו"ע סימן ג", "כתב מ"א בסי' ה" when the target is מגן אברהם, "המגן אברהם
+ * שם סימן ה")? A positive answer — evidence that a reference without its upper levels is the target's own. The NEAREST book of the lists
+ * in the last few words decides (the guard of otherBook has the same lists and stops at a word it does not know; this one looks over it,
+ * as the name of the book a comment is about stands a few words before the place: "מ"א לטעמיה אזיל שכתב בסי' ק"ץ"), and the target's own
+ * title written out counts too.
+ */
+export function namesTarget(before: string, targetTitle: string): boolean {
+  const words = tokens(before).slice(-NAME_WINDOW);
+  const parts = [targetTitle, ...targetTitle.split(",")].map((t) => bookKey(t).split(" ").filter(Boolean)).filter((w) => w.length >= 2);
+  for (let i = words.length - 1; i >= 0; i--) {
+    for (const cand of [i >= 1 ? `${words[i - 1]} ${words[i]}` : "", words[i]!]) {
+      if (!cand) continue;
+      for (const x of withoutPrefixes(cand)) {
+        const k = bookKey(x);
+        if (TRACTATE_KEYS.has(k) || BOOK_KEYS.has(k)) return bookMatches(x, targetTitle);
+      }
+    }
+    // the title itself: "מגן אברהם", "אורח חיים" (the first word may carry a prefix letter)
+    for (const part of parts) {
+      if (i + part.length > words.length) continue;
+      if (part.every((w, j) => (j === 0 ? withoutPrefixes(words[i + j]!).some((x) => bookKey(x) === w) : bookKey(words[i + j]!) === w))) return true;
+    }
+  }
+  return false;
+}
+
+/** the last few words before a reference are searched for "לעיל"/"לקמן" */
+const DIRECTION_WINDOW = 4;
+const BACK_WORD = /^[ובדכמש]{0,3}(?:לעיל|ע"ל)$/;
+const FORWARD_WORD = /^[ובדכמש]{0,3}(?:לקמן|להלן|לקמיה)$/;
+
+/**
+ * "לעיל בסימן ה" / "כדלקמן בסימן ה": the work itself pointing back or forward to a place in it. The nearest such word among the last
+ * few before the reference (filler such as "בסוף", "ריש", "שם" may stand between), or null.
+ */
+export function directionBefore(before: string): "back" | "forward" | null {
+  const words = tokens(before);
+  for (let i = words.length - 1; i >= Math.max(0, words.length - DIRECTION_WINDOW); i--) {
+    if (BACK_WORD.test(words[i]!)) return "back";
+    if (FORWARD_WORD.test(words[i]!)) return "forward";
+  }
+  return null;
 }
 
 function otherAfter(after: string, targetTitle: string, targetKinds: ReadonlySet<string>): string | undefined {
