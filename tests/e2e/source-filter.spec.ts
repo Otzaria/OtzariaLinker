@@ -27,16 +27,16 @@ test("dibur hamatchil: only the lines that start with [א], with a preview of wh
 
   // the choice is there in simple mode (it is part of the method), and the preview appears only once a marker is chosen
   await expect(page.getByRole("button", { name: /תצוגה מקדימה: אילו שורות ייכנסו/ })).toHaveCount(0);
-  await page.getByLabel("אילו שורות של הספר המקשר נכנסות").selectOption("square");
+  await page.getByLabel("אילו שורות של ספר המקור נכנסות").selectOption("square");
   await page.getByRole("button", { name: /תצוגה מקדימה: אילו שורות ייכנסו/ }).click();
   await expect(page.getByRole("status").filter({ hasText: "2 מתוך 3 שורות ייכנסו" })).toBeVisible();
   await expect(page.getByText("[א]", { exact: false }).first()).toBeVisible();
 
   // a regular expression of your own: a dangerous one blocks the run, with the reason
-  await page.getByLabel("אילו שורות של הספר המקשר נכנסות").selectOption("regex");
+  await page.getByLabel("אילו שורות של ספר המקור נכנסות").selectOption("regex");
   await page.getByLabel("הסימן בתחילת השורה (ביטוי רגולרי)").fill("(a+)+$");
   await expect(page.getByRole("button", { name: "חיפוש התאמות" })).toBeDisabled();
-  await page.getByLabel("אילו שורות של הספר המקשר נכנסות").selectOption("square");
+  await page.getByLabel("אילו שורות של ספר המקור נכנסות").selectOption("square");
   await expect(page.getByRole("button", { name: "חיפוש התאמות" })).toBeEnabled();
 
   await page.getByRole("button", { name: "חיפוש התאמות" }).click();

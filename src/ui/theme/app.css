@@ -16,6 +16,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .icon { flex: none; display: block; }
 .muted { color: var(--on-surface-variant); }
+.role-note { margin: 0; font-size: var(--fs-sm); }
 .grow { flex: 1; min-width: 0; }
 
 /* ---------- buttons ---------- */

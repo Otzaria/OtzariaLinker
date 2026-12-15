@@ -162,7 +162,7 @@ test("the methods that will run and why; the line filter's preview in pair, batc
 
   // the line filter of dibur hamatchil: its preview in a pair
   await page.getByLabel("שיטה").selectOption({ label: "לפי דיבור המתחיל" });
-  await page.getByLabel("אילו שורות של הספר המקשר נכנסות").selectOption("square");
+  await page.getByLabel("אילו שורות של ספר המקור נכנסות").selectOption("square");
   await page.getByRole("button", { name: /תצוגה מקדימה: אילו שורות ייכנסו/ }).click();
   await expect(page.getByRole("status").filter({ hasText: "2 מתוך 3 שורות ייכנסו" })).toBeVisible();
 
@@ -170,7 +170,7 @@ test("the methods that will run and why; the line filter's preview in pair, batc
   await page.getByRole("radio", { name: "ספרים רבים (אצווה)" }).click();
   await page.getByLabel("הקובץ או המסד שבו נמצאים הפירושים").selectOption({ index: 1 });
   await page.getByLabel("שיטה").selectOption({ label: "לפי דיבור המתחיל" });
-  await page.getByLabel("אילו שורות של הספר המקשר נכנסות").selectOption("square");
+  await page.getByLabel("אילו שורות של ספר המקור נכנסות").selectOption("square");
   await page.getByLabel("הספר לתצוגה המקדימה").selectOption({ label: "פירוש 2 על בראשית" });
   await page.getByRole("button", { name: /תצוגה מקדימה: אילו שורות ייכנסו/ }).click();
   await expect(page.getByRole("status").filter({ hasText: "2 מתוך 3 שורות ייכנסו" })).toBeVisible();
@@ -179,7 +179,7 @@ test("the methods that will run and why; the line filter's preview in pair, batc
   await page.getByRole("radio", { name: "קישור מרבי" }).click();
   await page.getByRole("radio", { name: "קובץ, תיקייה או מסד" }).click();
   await page.getByRole("combobox", { name: "הקובץ או המסד", exact: true }).selectOption({ index: 1 });
-  await page.getByRole("region", { name: "הגדרות: לפי דיבור המתחיל" }).getByLabel("אילו שורות של הספר המקשר נכנסות").selectOption("square");
+  await page.getByRole("region", { name: "הגדרות: לפי דיבור המתחיל" }).getByLabel("אילו שורות של ספר המקור נכנסות").selectOption("square");
   await page.getByRole("button", { name: /תצוגה מקדימה: אילו שורות ייכנסו/ }).click();
   await expect(page.getByRole("status").filter({ hasText: "2 מתוך 3 שורות ייכנסו" })).toBeVisible();
   expect(seen.errors).toEqual([]);

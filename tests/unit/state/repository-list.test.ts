@@ -41,7 +41,7 @@ describe("the repository list", () => {
 describe("the repository report", () => {
   it("one row per book, its counts; an unread book says so, with no zeros in its counts", () => {
     const csv = repoReportCsv(BOOKS, ROWS, "seforim.db").split("\r\n");
-    expect(csv[0]).toBe('"מקור","ספר","שורות","קישורים","יוצאים","נכנסים","ספרים מקושרים","קישורים מסומנים","שורות תוכן","שורות בלי קישור","מצב"');
+    expect(csv[0]).toBe('"קובץ או מסד","ספר","שורות","קישורים","יוצאים","נכנסים","ספרים מקושרים","קישורים מסומנים","שורות תוכן","שורות בלי קישור","מצב"');
     expect(csv[1]).toBe('"seforim.db","אלף","10","0","0","0","0","0","","","בלי קישורים"');
     expect(csv[2]).toBe('"seforim.db","בית","20","","","","","","","","לא נקרא: אין טבלת קישורים"');
     expect(csv[3]).toBe('"seforim.db","גימל","30","12","12","0","1","5","10","4","מקושר חלקית"');
