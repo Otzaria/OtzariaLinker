@@ -89,6 +89,18 @@ for (const report of reports) {
     const results = f.assertionResults ?? [];
     const skipped = results.filter((a) => SKIPPED.has(a.status)).length;
     ran += results.length - skipped;
+    // A data-gated file that registers one test per stage/sample (v7-load-staged, v7-robustness) has NO test without its variable: it is
+    // reported as passed with 0 assertions, and only the "skipped" rows above would hide it. It is a skip all the same (QA beta.1).
+    if (results.length === 0 && (isLocal(rel(resolve(f.name))) || isValidation(rel(resolve(f.name)))) && existsSync(f.name)) {
+      const file = rel(resolve(f.name));
+      const vars = gateVars(readFileSync(f.name, "utf8"));
+      if (!vars.length) continue;
+      const missing = vars.filter((v) => !process.env[v]);
+      const set = vars.filter((v) => !missing.includes(v));
+      if (!missing.length) (isLocal(file) ? errors : warnings).push(`${file}: no test was registered although its gate variables are set — its gate does not match its data`);
+      rows.push({ file, skipped: 0, of: 0, reason: `no test registered (one is made per stage): needs local data: ${missing.join(", ") || "(none missing)"} not set${set.length ? ` (set: ${set.join(", ")})` : ""}` });
+      continue;
+    }
     if (skipped === 0) continue;
     skippedTests += skipped;
     const file = rel(resolve(f.name));
