@@ -198,7 +198,8 @@ ol.picked li, .target-list li { display: flex; gap: 6px; align-items: center; ov
 .heading-jump .heading-list { margin-top: 4px; max-height: 40vh; overflow: auto; padding: 6px; background: var(--surface-container-high); border: 1px solid var(--outline-variant); border-radius: var(--radius); box-shadow: var(--elev-2); display: grid; gap: 4px; }
 .heading-jump ul { list-style: none; margin: 0; padding: 0; }
 .heading-jump li .btn { white-space: normal; text-align: start; min-height: 28px; }
-.reader-tools .grow { white-space: nowrap; }
+/* the count keeps its whole text: it takes the rest of the row, or wraps to the next one (with .grow's zero basis it never wrapped and its nowrap text ran past the panel's edge at 360px) */
+.reader-tools .grow { white-space: nowrap; flex: 1 1 auto; min-width: max-content; }
 .unl-switch { font-size: var(--fs-sm); display: inline-flex; gap: 4px; align-items: center; }
 .ln.unlinked { border-inline-start-style: dotted; border-inline-start-color: var(--outline); }
 .ln .unl { color: var(--on-surface-variant); font-size: 11px; }
