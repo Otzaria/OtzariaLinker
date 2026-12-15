@@ -10,29 +10,46 @@ import { COMPRESS_FROM, idbStore } from "../../../src/app/idb-store";
  * one object store, get/put/delete/getAllKeys.
  */
 type Outcome = "ok" | "error" | "blocked";
-function fakeIndexedDB(outcomes: Outcome[]) {
+/**
+ * `commits` scripts what the browser does when a read-write transaction ends, one entry per transaction: "ok" (the default), or
+ * "abort" (the quota is exceeded or the disk fails when the transaction commits: the request had already said "success").
+ * A write changes the data only when its transaction commits, as in a browser.
+ */
+function fakeIndexedDB(outcomes: Outcome[], commits: ("ok" | "abort")[] = []) {
   const data = new Map<string, unknown>();
   let opens = 0;
-  const request = <T>(run: () => T) => {
-    const req: { result?: T; error?: Error; onsuccess?: () => void; onerror?: () => void } = {};
-    queueMicrotask(() => {
-      req.result = run();
-      req.onsuccess?.();
-    });
-    return req;
-  };
+  let writes = 0;
   const db = {
     onversionchange: null as null | (() => void),
     onclose: null as null | (() => void),
     close() {},
-    transaction: () => ({
-      objectStore: () => ({
-        get: (k: string) => request(() => data.get(k)),
-        put: (v: unknown, k: string) => request(() => void data.set(k, v)),
-        delete: (k: string) => request(() => void data.delete(k)),
-        getAllKeys: () => request(() => [...data.keys()]),
-      }),
-    }),
+    transaction: (_store: string, mode: string) => {
+      const pending: (() => void)[] = [];
+      const tx: { oncomplete?: () => void; onabort?: () => void; onerror?: () => void; error?: Error | null; objectStore: () => unknown } = {
+        error: null,
+        objectStore: () => ({
+          get: (k: string) => request(() => data.get(k)),
+          put: (v: unknown, k: string) => request(() => void pending.push(() => data.set(k, v))),
+          delete: (k: string) => request(() => void pending.push(() => data.delete(k))),
+          getAllKeys: () => request(() => [...data.keys()]),
+        }),
+      };
+      const request = <T>(run: () => T) => {
+        const req: { result?: T; error?: Error; onsuccess?: () => void; onerror?: () => void } = {};
+        queueMicrotask(() => {
+          req.result = run();
+          req.onsuccess?.();
+          // the transaction ends a moment after its last request
+          setTimeout(() => {
+            if (mode === "readwrite" && (commits[writes++] ?? "ok") === "abort") return (tx.error = new Error("QuotaExceededError")), tx.onabort?.();
+            pending.forEach((apply) => apply());
+            tx.oncomplete?.();
+          }, 0);
+        });
+        return req;
+      };
+      return tx;
+    },
   };
   const factory = {
     open() {
@@ -71,6 +88,18 @@ describe("idbStore (C30)", () => {
     await expect(kv.get("a")).rejects.toThrow();
     await kv.set("a", "x");
     expect(await kv.get("a")).toBe("x");
+  });
+
+  it("a write is done when its transaction commits, not when its request succeeds: a commit that fails rejects, and nothing was stored", async () => {
+    const fake = fakeIndexedDB([], ["abort", "ok", "abort"]);
+    g.indexedDB = fake.factory;
+    const kv = idbStore();
+    await expect(kv.set("a", "1")).rejects.toThrow(/Quota/);
+    expect(fake.data.has("a")).toBe(false);
+    await kv.set("a", "2");
+    expect(fake.data.get("a")).toBe("2");
+    await expect(kv.delete("a")).rejects.toThrow(/Quota/); // a delete that did not commit is no delete
+    expect(fake.data.get("a")).toBe("2");
   });
 
   it("lists its keys (the autosave finds what closed windows left)", async () => {

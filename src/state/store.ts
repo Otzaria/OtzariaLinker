@@ -2151,7 +2151,7 @@ export class AppStore {
       const n = recoverableCount(unsaved);
       this.notify("warning", `העבודה הקודמת לא נשמרה (${n.toLocaleString("he")} קישורים והחלטות), והפרויקט "${path}" נפתח במקומה. היא נשמרה בצד: אפשר להחזיר אותה בכפתור כאן${kept ? ", והיא תוצע שוב גם בפתיחה הבאה של הכלי" : " (השמירה האוטומטית בדפדפן אינה פעילה, ולכן אחרי סגירת החלון היא לא תהיה)"}.`, undefined, {
         label: "החזרת העבודה הקודמת",
-        run: () => void (this.loadProject("העבודה הקודמת", unsaved) && this.recoveryQueue?.take(unsaved)),
+        run: () => void (this.loadProject("העבודה הקודמת", unsaved) && this.recoveryQueue?.adopt(unsaved)),
       });
     }
     this.noticeChangedBooks();
@@ -2165,7 +2165,7 @@ export class AppStore {
   /** The browser autosave, while startAutosave runs: what the last write did (V7 §1.2: the user sees whether the work is kept). */
   readonly autosave = signal<"idle" | "pending" | "saved" | "failed">("idle");
   /** the recovery queue of the running autosave: opening a project over unsaved work puts that work in it (#41 B21) */
-  private recoveryQueue: { add(text: string): Promise<boolean>; take(text: string): Promise<boolean> } | null = null;
+  private recoveryQueue: { add(text: string): Promise<boolean>; take(text: string): Promise<boolean>; adopt(text: string): Promise<boolean> } | null = null;
 
   /**
    * Saves the project to the browser a moment after every change, and offers to restore what a
@@ -2202,16 +2202,23 @@ export class AppStore {
     };
     /** a write is waiting for its delay or for an idle moment (flush, below, writes it at once) */
     let waiting = false;
-    const write = () => {
+    /** the last write started: true when it reached the browser's storage (what a restored offer waits for before it leaves the queue) */
+    let inFlight: Promise<boolean> = Promise.resolve(true);
+    const write = (): Promise<boolean> => {
       waiting = false;
       const ls = this.linkState.peek();
-      if (ls.revision === written) return void (this.autosave.value = "saved");
+      if (ls.revision === written)
+        return inFlight.then((ok) => {
+          if (ok && written === ls.revision) this.autosave.value = "saved";
+          return ok;
+        });
       written = ls.revision;
       const empty = ls.links.size === 0 && ls.altToc.size === 0 && ls.rejected.size === 0;
-      (empty ? kv.delete(KEY) : kv.set(KEY, this.projectText())).then(
+      return (inFlight = (empty ? kv.delete(KEY) : kv.set(KEY, this.projectText())).then(
         () => {
           if (written === ls.revision) this.autosave.value = "saved";
           reported = false;
+          return true;
         },
         (err: unknown) => {
           // storage blocked or full: the next change tries again, and the user hears of it once (not per change)
@@ -2220,8 +2227,15 @@ export class AppStore {
           this.log.error("autosave.failed", String((err as Error | undefined)?.message ?? err));
           if (!reported) this.notify("warning", "השמירה האוטומטית בדפדפן נכשלה (ייתכן שהאחסון מלא או חסום). העבודה עדיין פתוחה כאן — שמרו את הפרויקט לקובץ כדי לא לאבד אותה.");
           reported = true;
+          return false;
         },
-      );
+      ));
+    };
+    /** writes the project now (what is waiting for its delay or an idle moment need not wait) and says whether it was stored */
+    const saveNow = (): Promise<boolean> => {
+      clearTimeout(timer);
+      if (idle !== undefined) (g.cancelIdleCallback?.(idle), (idle = undefined));
+      return write();
     };
     const stop = effect(() => {
       const rev = this.linkState.value.revision;
@@ -2242,7 +2256,7 @@ export class AppStore {
       if (!waiting) return;
       clearTimeout(timer);
       if (idle !== undefined) (g.cancelIdleCallback?.(idle), (idle = undefined));
-      write();
+      void write();
     };
     const onHidden = () => {
       if ((globalThis as { document?: { visibilityState?: string } }).document?.visibilityState === "hidden") flush();
@@ -2287,7 +2301,16 @@ export class AppStore {
     };
     const take = (text: string) => update((list) => list.filter((t) => t !== text));
     const add = (text: string) => update((list) => [text, ...list.filter((t) => t !== text)]);
-    this.recoveryQueue = { add, take };
+    /*
+     * A text of the queue that became this window's project leaves the queue only once this window's own key holds it: until then the
+     * queue is the only stored copy, and a full disk or a tab closed in that moment would otherwise take the work with it.
+     */
+    const adopt = async (text: string): Promise<boolean> => {
+      if (await saveNow()) return take(text);
+      this.notify("warning", "העבודה ששוחזרה עדיין לא נשמרה בדפדפן (האחסון מלא או חסום), ולכן היא נשארת גם ברשימת השחזור. שמרו את הפרויקט לקובץ כדי לא לאבד אותה.");
+      return false;
+    };
+    this.recoveryQueue = { add, take, adopt };
     const offer = (queue: readonly string[]) => {
       const [text, ...rest] = queue;
       if (text === undefined) return void (this.recovery.value = null);
@@ -2298,12 +2321,14 @@ export class AppStore {
         // another build of the tool) stays offered, with the reason shown, instead of being deleted by the attempt
         restore: () => {
           if (!this.loadProject("שמירה אוטומטית", text)) return;
-          void take(text);
+          void adopt(text);
           this.recovery.value = null;
         },
         dismiss: () => (void take(text), offer(rest)),
       };
     };
+    /** the texts the start gathered so far: offered from memory when the storage fails before they are all written */
+    let found: string[] = [];
     void exclusive(async () => {
       const own = await kv.get(KEY);
       /* the work of windows that are gone (and the single key of older versions, and spilled texts): their keys, found first */
@@ -2320,11 +2345,13 @@ export class AppStore {
         }
       }
       // read last: what other windows (or this one) changed in the queue meanwhile is in it
-      const queue: string[] = [];
+      const queue: string[] = (found = []);
       for (const text of [own, ...keptOffers(await kv.get(RECOVERED))]) if (text && !queue.includes(text) && recoverableCount(text) > 0) queue.push(text);
       // more than fits (this window's own work came in front of a full queue): the rest waits in spill keys, not dropped
       await spill(queue.splice(MAX_RECOVERY_OFFERS));
       // the orphans join while there is room; the others stay in their keys for a later start (V7 PR1 review, finding 3)
+      // a key is deleted only after the queue that holds its work was written (final stabilisation round): a failed write loses nothing
+      const done: string[] = [];
       for (const k of orphanKeys) {
         const text = await kv.get(k);
         const useful = !!text && recoverableCount(text) > 0;
@@ -2332,16 +2359,22 @@ export class AppStore {
           if (queue.length >= MAX_RECOVERY_OFFERS) continue;
           queue.push(text!);
         }
-        await kv.delete(k);
+        done.push(k);
       }
       await (queue.length ? kv.set(RECOVERED, JSON.stringify(queue)) : kv.delete(RECOVERED));
+      for (const k of done) await kv.delete(k);
       return queue;
     }).then(
       (queue) => {
         if (this.linkState.peek().links.size || this.linkState.peek().altToc.size || this.linkState.peek().rejected.size) return;
         if (queue.length) offer(queue);
       },
-      () => {},
+      (err: unknown) => {
+        // the browser's storage failed while the work of closed windows was gathered: nothing was deleted (above), and what was read is offered from memory
+        this.log.error("autosave.recovery-failed", String((err as Error | undefined)?.message ?? err));
+        this.notify("warning", "לא הצלחתי לקרוא או לעדכן את רשימת השחזור בדפדפן (האחסון חסום או מלא). עבודה שנשמרה קודם נשארה במקומה ותוצע שוב בפתיחה הבאה.");
+        if (found.length && !this.linkState.peek().links.size && !this.linkState.peek().altToc.size && !this.linkState.peek().rejected.size) offer(found);
+      },
     );
     return () => (clearTimeout(timer), idle !== undefined && g.cancelIdleCallback?.(idle), page.removeEventListener?.("pagehide", flush), page.document?.removeEventListener?.("visibilitychange", onHidden), stop(), (this.recoveryQueue = null));
   }
