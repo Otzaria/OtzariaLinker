@@ -7,6 +7,13 @@ import { personalLinkRows, personalRowKey, validatePersonalRows, writePersonalLi
 import type { BooksService, CallOptions, Saver } from "./services";
 import type { NoticeKind } from "./store";
 
+/**
+ * The place as the file says it. A page of the Talmud is "י." there (the repository's build adds "דף " when it looks the page up,
+ * and every row it already holds is written so); the official heading is "דף י." (stability round E: all 1,051 Talmud rows of a run on
+ * the real repository were unresolved by that build).
+ */
+const placeOfHeading = (text: string): string => text.replace(/^דף (\S+[.:])$/, "$1");
+
 /*
  * Export of a personal book's links to the OFFICIAL library, as the `links.csv` of the personal-database build (formats/personal-csv):
  * the project's links between a book of a personal source and a book of the official database, one row per line of the personal book.
@@ -93,6 +100,20 @@ export class PersonalCsvState {
       }
       return list;
     };
+    // how many headings of each book say the same place: such a heading does not name one place
+    const repeats = new Map<string, Map<string, number>>();
+    const repeated = (bookKey: string, place: string): boolean => {
+      let counts = repeats.get(bookKey);
+      if (!counts) {
+        counts = new Map();
+        for (const h of sorted(bookKey) ?? []) {
+          const t = placeOfHeading(stripTags(h.text).trim());
+          counts.set(t, (counts.get(t) ?? 0) + 1);
+        }
+        repeats.set(bookKey, counts);
+      }
+      return (counts.get(place) ?? 0) > 1;
+    };
     const placed = new Map<string, string | null>();
     const { rows: made, skipped } = personalLinkRows(links, {
       isPersonal: personal,
@@ -100,6 +121,10 @@ export class PersonalCsvState {
       contentLine: (b, line) => content.get(b.key)?.has(line) ?? false,
       // the lines read are the book's length: a range end of a hostile file never walks past them
       lineCount: (b) => lengths.get(b.key),
+      ambiguousPosition: (side) => {
+        const place = placed.get(`${side.book.key}\u0000${side.line}`);
+        return !!place && repeated(side.book.key, place);
+      },
       positionOf: (side) => {
         const key = `${side.book.key}\u0000${side.line}`;
         if (placed.has(key)) return placed.get(key)!;
@@ -115,7 +140,7 @@ export class PersonalCsvState {
             else hi = mid;
           }
           const best = lo > 0 ? hs[lo - 1] : undefined;
-          found = (best ? stripTags(best.text).trim() : "") || null;
+          found = (best ? placeOfHeading(stripTags(best.text).trim()) : "") || null;
         }
         placed.set(key, found);
         return found;
@@ -126,7 +151,7 @@ export class PersonalCsvState {
     const headingTexts = new Map<string, Set<string>>();
     for (const b of [...this.host.allLinks.value.flatMap((l) => [l.source.book, l.target.book])]) {
       const hs = targets.get(b.key);
-      if (hs && !headingTexts.has(b.title)) headingTexts.set(b.title, new Set(hs.map((h) => stripTags(h.text).trim())));
+      if (hs && !headingTexts.has(b.title)) headingTexts.set(b.title, new Set(hs.map((h) => placeOfHeading(stripTags(h.text).trim()))));
     }
     const problems = validatePersonalRows(rows, { targetExists: (t) => headingTexts.has(t), positionExists: (t, p) => headingTexts.get(t)?.has(p) ?? false });
     return { files: writePersonalLinksCsv(rows).files, rows: rows.length, skipped, problems, ...(listed && { listed: made.length - rows.length }) };
