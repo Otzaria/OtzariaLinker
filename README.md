@@ -6,11 +6,11 @@
 הקבצים שמחברים ספר לפירוש שלו, טקסט להערות השוליים שלו, ומקור למקום שהוא מפנה אליו.
 בסוף העבודה מקבלים קובצי `<שם הספר>_links.json` בדיוק בפורמט שהספרייה מצפה לו.
 
-> **גרסה 4.0 נמצאת בשלב אלפא.** הגרסה הקודמת (v3) שמורה ב־[`legacy/OtzariaLinker-v3.html`](legacy/OtzariaLinker-v3.html).
+> **גרסה 4.0 נמצאת בשלב בטא** ([`4.0.0-beta.1`](docs/release/RELEASE_NOTES_4.0.0-beta.1.md)). הגרסה הקודמת (v3) שמורה ב־[`legacy/OtzariaLinker-v3.html`](legacy/OtzariaLinker-v3.html).
 
 ## הורדה
 
-בשלב האלפא הקובץ נמצא בדף [Releases](https://github.com/Otzaria/OtzariaLinker/releases), ובאתר
+בשלב הבטא הקובץ נמצא בדף [Releases](https://github.com/Otzaria/OtzariaLinker/releases), ובאתר
 ש־GitHub Pages מפרסם מהענף הראשי: בדף הפתיחה שלו יש כפתור "הורדת הכלי לעבודה בלי אינטרנט" (הוא מופיע רק
 כשהכלי נפתח מאתר, לא כשפותחים את הקובץ מהמחשב).
 
