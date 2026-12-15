@@ -61,9 +61,9 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
   const asPersonal = format === "personal-csv";
   const alt = plan?.altToc;
   const outputs = plan ? (asPersonal ? (personal?.files.length ?? 0) : (asCsv ? (csv?.length ?? 0) : plan.files.length) + (alt?.files.length ?? 0)) : 0;
-  /** a file holding only other books' links moved into it (private use): it adds to the base, it replaces nothing of the library */
   // a plan that writes "ציטוט בטקסט" is downloaded only after the user confirms it (issue #23): a stable Otzaria rejects such a file
   const needsInlineAck = !!plan && !store.exchange.inlineLinkerAck.value && inlineLinkerWritten(plan).length > 0;
+  /** a file holding only other books' links moved into it (private use): it adds to the base, it replaces nothing of the library */
   const onlyMoved = (f: { records: number; movedIn?: { records: number }[] }) => !!f.movedIn && f.movedIn.reduce((n, m) => n + m.records, 0) === f.records;
   return (
     <dialog ref={ref} onClose={onClose} aria-labelledby="export-title">
