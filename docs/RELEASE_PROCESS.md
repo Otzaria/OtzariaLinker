@@ -80,7 +80,7 @@ job לכל סוג בדיקה (V7 §4.19), כדי שריצה אדומה תגיד 
 
 השחרור מופעל **כשמפרסמים GitHub Release**. אין צורך להעלות קבצים ידנית.
 
-**מצב (22.11.2026): אף Release של 4.x לא פורסם, ולא נוצר tag.** פרסום גרסה 4 (גם alpha) מחכה לאישור מפורש של הבעלים; סבב התיקונים לפני מיזוג PR 3 לא יצר tag, Release או הרצת workflow. שלבים 1–5 למטה נבדקו מול `release.yml` ו־`ci.yml` בקריאה (הטריגר `release: published`, בדיקת ה־tag מול `package.json`, סדר הצעדים, בדיקת הבנייה החוזרת, `gh release upload --clobber`) ולא בהרצה.
+**מצב (נבדק שוב 15.12.2026 ב־`gh release list`: רק v1, v2 ו־v3): אף Release של 4.x לא פורסם, ולא נוצר tag.** פרסום גרסה 4 (גם alpha) מחכה לאישור מפורש של הבעלים; סבב התיקונים לפני מיזוג PR 3 לא יצר tag, Release או הרצת workflow. שלבים 1–5 למטה נבדקו מול `release.yml` ו־`ci.yml` בקריאה (הטריגר `release: published`, בדיקת ה־tag מול `package.json`, סדר הצעדים, בדיקת הבנייה החוזרת, `gh release upload --clobber`) ולא בהרצה.
 
 1. מעדכנים את `version` ב־`package.json` (וב־`package-lock.json`, למשל `npm version 4.0.0 --no-git-tag-version`),
    ומתעדים את השינויים.
@@ -90,6 +90,7 @@ job לכל סוג בדיקה (V7 §4.19), כדי שריצה אדומה תגיד 
 4. ה־workflow:
    - עושה checkout ל־tag;
    - **נכשל אם ה־tag אינו `v` + הגרסה שב־`package.json`**;
+   - **נכשל אם סימון ה־pre-release לא מתאים לגרסה:** גרסה עם מקף (`4.0.0-beta.1`) חייבת להתפרסם כ־pre-release, וגרסה בלי מקף (`4.0.0`) אסור שתהיה. כך `releases/latest` לא מצביע בטעות על בטא. אחרי תיקון הסימון, מחזירים את ה־Release לטיוטה ומפרסמים שוב (עריכה של Release שכבר פורסם לא מפעילה את ה־workflow);
    - מריץ typecheck, `npm test` (עם אותו `FC_SEED` מה־commit), build (עם הסריקה ותקציב הגודל) ו־E2E אופליין
      בתוצר ב־Chrome, ב־Edge וב־Firefox;
    - **בודק שהבנייה חוזרת על עצמה מה־tag:** בונה שוב ממחיקת `dist` ומשווה את ה־SHA-256 (§3). אי־התאמה

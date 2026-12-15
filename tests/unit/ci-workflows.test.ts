@@ -73,6 +73,35 @@ describe("ci.yml", () => {
   });
 });
 
+describe("release.yml", () => {
+  const release = read(".github/workflows/release.yml");
+  const all = runs(release);
+
+  it("runs when a Release is published, checks out its tag and fails when the tag is not v + the package.json version", () => {
+    expect(release).toMatch(/release:\n\s+types: \[published\]/);
+    expect(release).toContain("ref: ${{ github.event.release.tag_name }}");
+    expect(all).toMatch(/test "v\$\(node -p "require\('\.\/package\.json'\)\.version"\)" = /);
+  });
+
+  it("a version with a hyphen must be published as a pre-release, and a plain one must not (releases/latest must never point at a beta)", () => {
+    // GitHub's releases/latest is the newest non-pre-release: a beta published without the box ticked would take the
+    // permanent download link away from the stable build, and a stable one published as a pre-release would never get it
+    const step = release.split("\n      - ").find((b) => b.includes("github.event.release.prerelease"));
+    expect(step, "a step that reads github.event.release.prerelease").toBeTruthy();
+    expect(step).toMatch(/PRERELEASE: \$\{\{ github\.event\.release\.prerelease \}\}/);
+    expect(step).toMatch(/\*-\*\)/);
+    expect(step).toMatch(/exit 1/);
+    // and it runs before anything is built or attached
+    expect(release.indexOf("github.event.release.prerelease")).toBeLessThan(release.indexOf("npm run build"));
+  });
+
+  it("builds twice and compares before it attaches the three files", () => {
+    expect(all.indexOf("test \"$sha1\" = \"$sha2\"")).toBeGreaterThan(-1);
+    expect(all.indexOf("test \"$sha1\" = \"$sha2\"")).toBeLessThan(all.indexOf("gh release upload"));
+    for (const f of ["dist/OtzariaLinker.html", "dist/OtzariaLinker-${version}.html", "dist/SHA256SUMS"]) expect(all).toContain(f);
+  });
+});
+
 describe("heavy.yml", () => {
   it("is manual only", () => {
     expect(heavy).toMatch(/^on:\n {2}workflow_dispatch:\n/m);

@@ -281,7 +281,10 @@ export class SuggestionsState {
     }
     const items = await this.host.runTask(`קישור אצוותי: ${runnable.length} ספרים…`, (opts) => this.service.runBatch(engine, runnable.map(({ source, target }) => ({ source, target })), this.withSefaria(options, runnable.flatMap((p) => [p.source.key, p.target.key])), { ...opts, keepPartial: true }), (d, n) => countOf("ספר", d + 1, n));
     if (!items) return false;
-    const unread = await this.loadDbLinkKeys(runnable.map((p) => p.source.key));
+    // a run of some books only (rerunFailed) must not forget what is known of the others: the line pairs the earlier run read
+    // ("already exists" marks) and the books whose links it could not read (they still hold back a bulk approval)
+    const read = await this.loadDbLinkKeys(runnable.map((p) => p.source.key), !!only);
+    const unread = only ? [...(prev?.dbLinksUnread ?? []).filter((u) => !only.has(u.key)), ...read] : read;
     const mine = (s: Suggestion) => !only || only.has(s.source.book.key) || only.has(s.target.book.key);
     const suggestions: Suggestion[] = (prev?.result.suggestions ?? []).filter((s) => !mine(s));
     const notes: Reason[] = [...(prev?.result.notes ?? [])];

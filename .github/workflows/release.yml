@@ -26,6 +26,18 @@ jobs:
       - run: npm ci
       - name: Tag matches package.json version
         run: test "v$(node -p "require('./package.json').version")" = "${{ github.event.release.tag_name }}"
+      - name: Pre-release flag matches the version (a version with a hyphen is a pre-release, a plain one is not)
+        # releases/latest is the newest non-pre-release: a beta published as a full release would take the permanent
+        # download link, and a stable one marked pre-release would never get it
+        env:
+          PRERELEASE: ${{ github.event.release.prerelease }}
+        run: |
+          version=$(node -p "require('./package.json').version")
+          case "$version" in *-*) expected=true ;; *) expected=false ;; esac
+          if [ "$PRERELEASE" != "$expected" ]; then
+            echo "::error::Version $version must be published with pre-release=$expected, but this Release has pre-release=$PRERELEASE. Fix the box, then re-publish the Release (revert it to a draft and publish again, or delete it and create it again from the same tag)."
+            exit 1
+          fi
       - run: npm run typecheck
       - name: Unit, integration and contract tests (property tests seeded from the commit)
         run: FC_SEED=$((16#${GITHUB_SHA:0:7})) npm test
