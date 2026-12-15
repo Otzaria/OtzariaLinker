@@ -8,7 +8,7 @@ import { distUrl, watchPage } from "./helpers";
  *    which loses a tab without any clean-up, and by the unit tests of the recovery queue);
  *  - a damaged project file never replaces or damages the work that is open.
  */
-type Notice = { kind: string; text: string; details?: string[] };
+type Notice = { id: number; kind: string; text: string; details?: string[] };
 type Linker = {
   openFiles(f: { path: string; blob: Blob }[]): Promise<void>;
   allLinks: { value: unknown[] };
@@ -52,7 +52,11 @@ async function waitLocksReleased(other: Page, open: number) {
   await expect.poll(held, { timeout: 15_000 }).toBe(open);
 }
 
-test("a tab closed right after an edit: the next tab is offered that edit too (not only what was saved a moment before)", async ({ context }) => {
+test("a tab closed right after an edit: the next tab is offered that edit too (not only what was saved a moment before)", async ({ context, browserName }) => {
+  // Measured with a bare IndexedDB probe (a transaction started in the pagehide handler of a tab that is then closed): Chrome and Edge
+  // commit it, Playwright's Firefox does not, whatever the page does. The flush is still done there (the events fire), but whether
+  // Firefox keeps the write of a closing tab is up to the browser; docs/USER_GUIDE.md §11 and the release notes say so.
+  test.skip(browserName === "firefox", "Firefox does not commit an IndexedDB write started while the tab closes (probe, final stabilisation round)");
   const watcher = await started(context);
   const a = await started(context);
   await openLinks(a, "פירוש א", 5);
@@ -95,11 +99,12 @@ test("a damaged project file is refused with what to do, and the open work stays
   const before = await page.evaluate(() => JSON.stringify([...(globalThis as unknown as { __linker: Linker }).__linker.linkState.value.links]));
   const steps = await page.evaluate(() => (globalThis as unknown as { __linker: Linker }).__linker.linkState.value.undo.length);
   for (const bad of DAMAGED) {
-    const known = await page.evaluate(() => (globalThis as unknown as { __linker: Linker }).__linker.notices.value.length);
+    // by id, not by position: the tool keeps the last six notices and a success notice closes itself, so an index into the list moves
+    const known = await page.evaluate(() => Math.max(0, ...(globalThis as unknown as { __linker: Linker }).__linker.notices.value.map((x) => x.id)));
     await openBlob(page, "פרויקט.otzlinker.json", bad.text);
     // what the user is told: every notice this file raised, with its details
     const told = async () =>
-      (await page.evaluate((n) => (globalThis as unknown as { __linker: Linker }).__linker.notices.value.slice(n).map((x) => ({ kind: x.kind, text: [x.text, ...(x.details ?? [])].join(" | ") })), known)) as { kind: string; text: string }[];
+      (await page.evaluate((n) => (globalThis as unknown as { __linker: Linker }).__linker.notices.value.filter((x) => x.id > n).map((x) => ({ kind: x.kind, text: [x.text, ...(x.details ?? [])].join(" | ") })), known)) as { kind: string; text: string }[];
     await expect.poll(async () => (await told()).map((x) => x.text).join("\n"), { message: bad.name }).toMatch(bad.says);
     const notices = await told();
     expect(notices.map((n) => n.kind), bad.name).not.toContain("success");
