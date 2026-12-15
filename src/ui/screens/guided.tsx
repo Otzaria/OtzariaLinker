@@ -4,7 +4,8 @@ import { GUIDED_STEPS, GUIDED_STEP_TITLES, ISSUE_ACTION_LABEL, durationText, nex
 import { remainingText } from "../../state/task-progress";
 import { heldLinksText } from "../../state/history";
 import { useStore } from "../context";
-import { NextSteps } from "../dialogs/export-dialog";
+import { inlineLinkerWritten } from "../../formats/links-json/export";
+import { InlineLinkerConfirm, NextSteps } from "../dialogs/export-dialog";
 import { fromDataTransfer, pickFiles } from "../files";
 import { Icon } from "../icons/icon";
 import { focusLost } from "../keyboard";
@@ -534,6 +535,7 @@ function FinishStep() {
           </ul>
         </div>
       )}
+      {!done && <InlineLinkerConfirm plan={b} />}
       <div class="row">
         <span class="muted">
           {purpose === "private" ? "הקבצים לשימוש שלכם בלבד." : "הקבצים מיועדים לספריית אוצריא."}{" "}
@@ -557,7 +559,7 @@ function FinishStep() {
         </>
       ) : (
         <div class="row">
-          <button class="btn filled" disabled={!files || busy || checking} onClick={() => g.download()}>
+          <button class="btn filled" disabled={!files || busy || checking || (!store.exchange.inlineLinkerAck.value && inlineLinkerWritten(b).length > 0)} onClick={() => g.download()}>
             <Icon name="fl_arrow_download" size={18} />
             {files > 1 ? `הורדת ${n(files)} הקבצים (ZIP)` : "הורדת הקובץ"}
           </button>

@@ -1,4 +1,5 @@
 import { localDateStamp } from "../core/file-date";
+import { inlineLinkerExportNotice } from "../core/links/connection-type";
 import { signal, type ReadonlySignal, type Signal } from "@preact/signals";
 import type { BookHeading, SourceBook } from "../core/books";
 import type { BookRef, Link } from "../core/links/model";
@@ -7,7 +8,7 @@ import type { ValidationContext } from "../core/links/validate";
 import { sefariaRefFromHeRef } from "../core/links/sefaria-ref";
 import type { AltTocExportPlan } from "../formats/alt-toc/export";
 import { linkToRecord, recordToLink } from "../formats/links-json/convert";
-import { assertSafeExportPaths, planExport, zipBundle, type ExportPlan } from "../formats/links-json/export";
+import { assertSafeExportPaths, inlineLinkerWritten, planExport, zipBundle, type ExportPlan } from "../formats/links-json/export";
 import { detectLayout } from "../formats/links-json/layout";
 import { parseLinksJson, parseLinksJsonSteps } from "../formats/links-json/parse";
 import { runSliced, runToEnd } from "../linking/automatic/steps";
@@ -66,6 +67,12 @@ export const SLICED_IMPORT_CHARS = 1_000_000;
 export class ExchangeState {
   /** files waiting for the field-mapping dialog, first one shown */
   readonly pendingRecords = signal<{ path: string; table: RecordsTable; mapping: RecordsMapping }[]>([]);
+
+  /**
+   * The user's confirmation that the export writes "ציטוט בטקסט" (INLINE_LINKER) records although a stable Otzaria rejects the
+   * file that holds one. Asked per plan: every prepareExport takes it back, and saveExport refuses without it (never a silent export).
+   */
+  readonly inlineLinkerAck = signal(false);
 
   /** numbers the files and sheets imported in this session, so their link ids never collide */
   private importSeq = 0;
@@ -298,6 +305,7 @@ export class ExchangeState {
   async prepareExport(): Promise<ExportBundle | null> {
     const { host } = this;
     if (!(await host.loadLinkLines("בודק את הקישורים לפני הייצוא…"))) return null;
+    this.inlineLinkerAck.value = false;
     if (host.exportPurpose.value === "submission") this.fillSefariaRefs();
     await host.altToc.loadLines();
     const files = host.linkState.value.files;
@@ -403,7 +411,7 @@ export class ExchangeState {
    * the library — links/, alt_toc/ — with `_report.txt` at its root. `csv` replaces the links files
    * with Sefaria-layout CSV files.
    */
-  saveExport(plan: ExportPlan | ExportBundle, csv?: readonly SefariaCsvFile[]): void {
+  saveExport(plan: ExportPlan | ExportBundle, csv?: readonly SefariaCsvFile[]): boolean {
     const { host } = this;
     const bundle: ExportBundle = "altToc" in plan ? plan : { ...plan, altToc: { files: [], heldBack: [] } };
     const data = [
@@ -413,23 +421,34 @@ export class ExchangeState {
     // #42 C24: nothing to write used to return without a word (a button that did nothing)
     if (!data.length) {
       const held = plan.heldBack.length + bundle.altToc.heldBack.length;
-      return void host.notify(
+      host.notify(
         "warning",
         held
           ? `לא נוצר קובץ: כל ${linksCount(held)} שבייצוא מוחזקים בגלל בעיות. פתחו את "בדיקה" כדי לראות מה לתקן.`
           : "לא נוצר קובץ: אין בפרויקט קישורים חדשים, ערוכים או מחוקים לייצוא. צרו או ייבאו קישורים ונסו שוב.",
       );
+      return false;
+    }
+    // "ציטוט בטקסט" (INLINE_LINKER) is written only for private use, and a stable Otzaria rejects the whole file that holds it:
+    // never downloaded without the user's explicit confirmation (the dialog and the guided flow ask for it; issue #23). A Sefaria
+    // CSV carries no such type, so it needs none.
+    const inline = csv ? 0 : inlineLinkerWritten(plan).length;
+    if (inline && !this.inlineLinkerAck.value) {
+      host.notify("error", `הקבצים לא ירדו, כי לא אישרתם את הסוג "ציטוט בטקסט". ${inlineLinkerExportNotice(inline)} סמנו את האישור בחלון הייצוא ונסו שוב.`);
+      return false;
     }
     try {
       assertSafeExportPaths(data);
       if (data.length === 1) this.saver.save(data[0]!.path.split("/").at(-1)!, data[0]!.text, data[0]!.mime);
       else this.saver.save(`links-${localDateStamp()}.zip`, zipBundle([...data, { path: REPORT_FILE_NAME, text: this.exportReport(bundle, csv) }]), "application/zip");
     } catch (err) {
-      return void host.notify("error", (err as Error).message);
+      host.notify("error", (err as Error).message);
+      return false;
     }
     host.savedRevision.value = host.linkState.value.revision;
     const alt = bundle.altToc.files.length;
     host.notify("success", `יוצאו ${linksCount(csv ? csv.reduce((n, f) => n + f.rows, 0) : plan.written.length)} ב־${filesCount(csv ? csv.length : plan.files.length)}${alt ? `, ומבני כותרות ל־${booksCount(alt)}` : ""}.`);
+    return true;
   }
 
   private commit(label: string, changes: Change[]): void {

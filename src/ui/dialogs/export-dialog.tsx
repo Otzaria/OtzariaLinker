@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from "preact/hooks";
+import { INLINE_LINKER_ACK_LABEL, inlineLinkerExportNotice } from "../../core/links/connection-type";
+import { inlineLinkerWritten, type ExportPlan } from "../../formats/links-json/export";
 import { sefariaCsvOmissions, type SefariaCsvFile } from "../../formats/sefaria-csv/write";
 import type { Link } from "../../core/links/model";
 import { problemText, type Problem } from "../../core/links/validate";
@@ -60,6 +62,8 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
   const alt = plan?.altToc;
   const outputs = plan ? (asPersonal ? (personal?.files.length ?? 0) : (asCsv ? (csv?.length ?? 0) : plan.files.length) + (alt?.files.length ?? 0)) : 0;
   /** a file holding only other books' links moved into it (private use): it adds to the base, it replaces nothing of the library */
+  // a plan that writes "ציטוט בטקסט" is downloaded only after the user confirms it (issue #23): a stable Otzaria rejects such a file
+  const needsInlineAck = !!plan && !store.exchange.inlineLinkerAck.value && inlineLinkerWritten(plan).length > 0;
   const onlyMoved = (f: { records: number; movedIn?: { records: number }[] }) => !!f.movedIn && f.movedIn.reduce((n, m) => n + m.records, 0) === f.records;
   return (
     <dialog ref={ref} onClose={onClose} aria-labelledby="export-title">
@@ -220,6 +224,7 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
                   </ul>
                 </details>
               )}
+              {!asCsv && <InlineLinkerConfirm plan={plan} />}
               <Blocked list={plan.heldBack} summary={(n) => `${heldLinksText(n)}, ולמה`} advanced={advanced} onPick={(l) => (store.revealLink(l), ref.current?.close())} />
               <Blocked list={plan.heldDeletions} summary={(n) => `${n.toLocaleString("he")} רשומות שמחקתם יישארו בספרייה, ולמה`} advanced={advanced} onPick={(l) => (store.revealLink(l), ref.current?.close())} />
               {plan.warned.length > 0 && (
@@ -261,7 +266,7 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
           <button class="btn text" onClick={() => ref.current?.close()}>סגירה</button>
           <button
             class="btn filled"
-            disabled={!plan || outputs === 0 || (asCsv && !csv) || (asPersonal && !personal)}
+            disabled={!plan || outputs === 0 || (asCsv && !csv) || (asPersonal && !personal) || (!asCsv && !asPersonal && needsInlineAck)}
             onClick={() => {
               if (!plan) return;
               if (asPersonal) {
@@ -270,7 +275,7 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
                 setSaved(`ירד קובץ ZIP עם ${personal.files.length === 1 ? "קובץ links.csv אחד" : `${personal.files.length.toLocaleString("he")} קובצי links.csv`}.`);
                 return;
               }
-              store.exchange.saveExport(plan, asCsv ? csv ?? undefined : undefined);
+              if (!store.exchange.saveExport(plan, asCsv ? csv ?? undefined : undefined)) return;
               setSaved(outputs > 1 ? `ירד קובץ ZIP עם ${outputs.toLocaleString("he")} קבצים ודוח הייצוא.` : "הקובץ ירד.");
             }}
           >
@@ -282,6 +287,27 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
         )}
       </div>
     </dialog>
+  );
+}
+
+/**
+ * The confirmation a plan that WRITES "ציטוט בטקסט" (INLINE_LINKER) needs before it is downloaded (issue #23): always visible,
+ * never inside a collapsed list, and the download stays disabled until it is checked. Shared by the export dialog and the
+ * guided flow; ExchangeState.saveExport refuses without it too.
+ */
+export function InlineLinkerConfirm({ plan }: { plan: ExportPlan }) {
+  const store = useStore();
+  const n = inlineLinkerWritten(plan).length;
+  if (!n) return null;
+  return (
+    <div class="guided-card warn" role="alert" data-testid="inline-linker-confirm">
+      <b>ציטוט בטקסט: דורש גרסת פיתוח של אוצריא</b>
+      <span>{inlineLinkerExportNotice(n)}</span>
+      <label class="check">
+        <input type="checkbox" checked={store.exchange.inlineLinkerAck.value} onChange={(e) => (store.exchange.inlineLinkerAck.value = e.currentTarget.checked)} />
+        <span>{INLINE_LINKER_ACK_LABEL}</span>
+      </label>
+    </div>
   );
 }
 

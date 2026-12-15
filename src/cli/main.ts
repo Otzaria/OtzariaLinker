@@ -19,7 +19,8 @@ export const USAGE = `שימוש:
   --limit <מספר>         לכל היותר כך וכך ספרים (לפי סדר הנתיבים).
   --min-confidence <רמה> certain (ברירת מחדל) | high | possible.
   --methods <רשימה>      מנועי הזוגות במקום כל המתאימים: headings,dibur-hamatchil.
-  --purpose <מטרה>       private (ברירת מחדל) | submission (כללי הסנכרון של הספרייה הם שגיאות).
+  --purpose <מטרה>       submission (ברירת מחדל: כללי הסנכרון של הספרייה הם שגיאות) | private (הייבוא האישי של אוצריא).
+  --allow-inline-linker  מאשר לכתוב רשומות "ציטוט בטקסט" (INLINE_LINKER) בייצוא private: גרסה יציבה של אוצריא תדחה את הקובץ שמכיל אחת.
   --json                 הדוח כ־JSON על המסך.
   --help                 העזרה הזו.
 
@@ -79,6 +80,7 @@ export function parseArgs(argv: readonly string[]): (RunOptions & { json: boolea
         o.purpose = v;
         break;
       }
+      case "--allow-inline-linker": o.acknowledgeInlineLinker = true; break;
       default:
         throw bad(`ארגומנט לא מוכר: ${a}. ראו --help.`);
     }
