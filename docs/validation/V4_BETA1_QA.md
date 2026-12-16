@@ -250,4 +250,8 @@ Test Files  1 failed | 14 passed | 6 skipped (21)
 
 `PW_WEBKIT=1 npx playwright test --project=webkit` (Playwright, Windows): 169 בדיקות, **11 עברו, 2 דולגו, 156 נכשלו**. הקובץ עולה מ־`file://` ב־WebKit (`dataset.engine` מוגדר; Worker, Web Locks, IndexedDB, CompressionStream ו־WASM קיימים), והכשלים הם בעיקר `expect(locator)` ופסקי זמן, ו־`undefined is not an object (evaluating 'book.key')` בפתיחת ספרים בבדיקות. הבנייה של Playwright ל־WebKit ב־Windows אינה Safari. **המסקנה: WebKit/Safari לא אומת.** לא נחקרה סיבת הכשלים, והפער לא נחשב ראיה לפגם או לתקינות. ה־job ב־CI כבוי.
 
+### 11.6 תוצאות CI אחרונות
+
+על הקוד שבדוח זה (ענף הייצוב `b66c3358`, ענף הגרסה `f88044c1`; commit התיעוד שמוסיף סעיף זה אינו משנה קוד): בשני ה־PR כל המשימות עברו: `typecheck`, `security`, `tests`, `build`, `reproducible`, `e2e` ב־Chrome, Edge ו־Firefox, ו־`visual`; `e2e-webkit` מדולג (כבוי). הרצה מקומית מלאה של vitest: `Test Files  2 failed | 315 passed | 34 skipped (351)`, `Tests  2 failed | 3378 passed | 97 skipped (3477)`; שני הכשלים רגישי זמן תחת עומס (`personal-csv` בקנה מידה, `quadratic`) ובבידוד: `Test Files  2 passed (2)`, `Tests  8 passed (8)`. בנייה מקומית של ענף הגרסה: 2,041,135 בתים (התקציב 2,097,152 לא הורחב). ה־SHA256 הסופי נקבע על ה־commit של ה־tag ונרשם ב־`SHA256SUMS` של ה־Release; הוא משתנה בכל commit כי הבנייה מטמיעה את ה־commit.
+
 </div>
