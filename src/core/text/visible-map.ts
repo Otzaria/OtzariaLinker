@@ -17,13 +17,36 @@ export interface VisibleMap {
 
 const ENTITY_CHARS: Readonly<Record<string, string>> = { "&quot;": '"', "&amp;": "&", "&nbsp;": " ", "&lt;": "<", "&gt;": ">", "&#39;": "'", "&apos;": "'" };
 
-export function visibleMap(html: string): VisibleMap {
+export interface VisibleMapOptions {
+  /**
+   * Read two apostrophes between Hebrew letters as ONE gershayim (`"`): Sefaria types "י''ז" and "פ''ג" that way. The pair is one
+   * character of `text`, whose span is both apostrophes, so the map still has one character per entry and a match maps back to
+   * the raw offsets of the generator.
+   */
+  readonly doubleApostropheIsGershayim?: boolean;
+}
+
+const HEBREW_LETTER = /[א-ת]/;
+
+export function visibleMap(html: string, options: VisibleMapOptions = {}): VisibleMap {
   const units = visibleUnits(html);
   let text = "";
   const starts: number[] = [];
   const ends: number[] = [];
-  for (const u of units) {
+  for (let i = 0; i < units.length; i++) {
+    const u = units[i]!;
     const raw = html.slice(u.start, u.end);
+    if (options.doubleApostropheIsGershayim && raw === "'" && HEBREW_LETTER.test(text.at(-1) ?? "")) {
+      const next = units[i + 1];
+      const after = units[i + 2];
+      if (next && html.slice(next.start, next.end) === "'" && after && HEBREW_LETTER.test(html.slice(after.start, after.end))) {
+        text += '"';
+        starts.push(u.start);
+        ends.push(next.end);
+        i++;
+        continue;
+      }
+    }
     // an entity is ONE unit; its stand-in character must also be one UTF-16 unit
     text += raw.length === 1 ? raw : ENTITY_CHARS[raw.toLowerCase()] ?? "￼";
     starts.push(u.start);

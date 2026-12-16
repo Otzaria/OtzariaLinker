@@ -42,8 +42,8 @@ npm run check                                       # typecheck + npm test + E2E
 `--project=chrome`.
 
 **WebKit (Safari) — אופציונלי, כבוי.** פרויקט רביעי, `webkit`, קיים רק כש־`PW_WEBKIT=1`. הדפדפן הוא הורדה נפרדת
-(`npx playwright install --with-deps webkit`), ולא נבדק אם הקובץ היחיד עולה בו מ־`file://` (Worker קלאסי מ־`blob:`,
-WASM מוטמע). ב־CI הוא רץ רק כשמשתנה המאגר `E2E_WEBKIT` הוא `true` (Settings → Secrets and variables → Actions →
+(`npx playwright install --with-deps webkit`), והקובץ היחיד עולה בו מ־`file://` (Worker קלאסי מ־`blob:`, WASM מוטמע), אבל בהרצה מלאה ב־Windows (16.12.2026)
+169 בדיקות נתנו 11 עברו, 2 דולגו ו־156 נכשלו (לא נחקר; הבנייה ל־Windows אינה Safari). WebKit לא אומת. ב־CI הוא רץ רק כשמשתנה המאגר `E2E_WEBKIT` הוא `true` (Settings → Secrets and variables → Actions →
 Variables), ב־job שאינו מכשיל את הריצה (`continue-on-error`).
 
 ```powershell

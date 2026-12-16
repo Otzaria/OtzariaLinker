@@ -31,9 +31,17 @@ export function idbStore(dbName = "otzaria-linker", store = "kv"): KeyValueStore
     open().then(
       (d) =>
         new Promise<T>((resolve, reject) => {
-          const req = op(d.transaction(store, mode).objectStore(store));
-          req.onsuccess = () => resolve(req.result);
+          const tx = d.transaction(store, mode);
+          const req = op(tx.objectStore(store));
           req.onerror = () => reject(req.error);
+          if (mode === "readonly") return void (req.onsuccess = () => resolve(req.result));
+          /*
+           * A write is stored only when its transaction commits: the request's "success" comes before that, and a commit can still
+           * fail (quota, disk) or be cut off (a tab that closes) — the autosave must not call the work kept on the request's word
+           * (final stabilisation round).
+           */
+          tx.oncomplete = () => resolve(req.result);
+          tx.onabort = () => reject(tx.error ?? req.error ?? new Error("IndexedDB write was not committed"));
         }),
     );
   // a compressed write takes a while: the writes and deletes of one key are applied in the order they were asked for

@@ -54,8 +54,11 @@ async function waitLocksReleased(other: Page, open: number) {
 
 test("a tab closed right after an edit: the next tab is offered that edit too (not only what was saved a moment before)", async ({ context, browserName }) => {
   // Measured with a bare IndexedDB probe (a transaction started in the pagehide handler of a tab that is then closed): Chrome and Edge
-  // commit it, Playwright's Firefox does not, whatever the page does. The flush is still done there (the events fire), but whether
-  // Firefox keeps the write of a closing tab is up to the browser; docs/USER_GUIDE.md §11 and the release notes say so.
+  // commit it when the tab is closed, Playwright's Firefox does not (nor does either browser when the page navigates away, a refresh
+  // included). Playwright's page.close() in Firefox may not run the page's unload at all, so this is not a verdict on a real
+  // Firefox tab; whether a browser keeps the write of a closing page is up to the browser. What the tool guarantees is that it
+  // never reports such a write as saved: a write counts only when its transaction commits (src/app/idb-store.ts), and the test
+  // below this one runs in all three browsers. docs/USER_GUIDE.md §11 and the release notes say so.
   test.skip(browserName === "firefox", "Firefox does not commit an IndexedDB write started while the tab closes (probe, final stabilisation round)");
   const watcher = await started(context);
   const a = await started(context);
@@ -72,6 +75,26 @@ test("a tab closed right after an edit: the next tab is offered that edit too (n
   watchPage(c);
   await c.goto(distUrl);
   await expect(c.locator(".recovery", { hasText: "עבודה שלא נשמרה" })).toContainText("9 קישורים");
+});
+
+test("a write the browser's storage cannot commit is reported as failed, never as saved (real IndexedDB)", async ({ page }) => {
+  const seen = watchPage(page);
+  await page.goto(distUrl);
+  await expect.poll(() => page.evaluate(() => document.documentElement.dataset.engine ?? null)).not.toBeNull();
+  await page.waitForTimeout(500);
+  // the request of every put is accepted, and the transaction is then aborted: what a full disk or a quota error does at commit time
+  await page.evaluate(() => {
+    const put = IDBObjectStore.prototype.put;
+    IDBObjectStore.prototype.put = function (this: IDBObjectStore, ...args: Parameters<IDBObjectStore["put"]>) {
+      const req = put.apply(this, args);
+      req.addEventListener("success", () => this.transaction.abort());
+      return req;
+    };
+  });
+  await openLinks(page, "פירוש א", 5);
+  await expect.poll(() => autosave(page), { timeout: 15_000 }).toBe("failed");
+  expect(await page.evaluate(() => (globalThis as unknown as { __linker: Linker }).__linker.notices.value.some((n) => n.kind === "warning" && n.text.includes("השמירה האוטומטית")))).toBe(true);
+  expect(seen.external).toEqual([]);
 });
 
 /* ---------------- a damaged project file ---------------- */
