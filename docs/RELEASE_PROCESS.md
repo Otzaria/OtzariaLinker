@@ -80,21 +80,22 @@ job לכל סוג בדיקה (V7 §4.19), כדי שריצה אדומה תגיד 
 
 השחרור מופעל **כשמפרסמים GitHub Release**. אין צורך להעלות קבצים ידנית.
 
-**מצב (22.11.2026): אף Release של 4.x לא פורסם, ולא נוצר tag.** פרסום גרסה 4 (גם alpha) מחכה לאישור מפורש של הבעלים; סבב התיקונים לפני מיזוג PR 3 לא יצר tag, Release או הרצת workflow. שלבים 1–5 למטה נבדקו מול `release.yml` ו־`ci.yml` בקריאה (הטריגר `release: published`, בדיקת ה־tag מול `package.json`, סדר הצעדים, בדיקת הבנייה החוזרת, `gh release upload --clobber`) ולא בהרצה.
+**שיטת המספור:** הגרסה הפנימית (`package.json`) היא `4.0.0`, וה־tag בגיטהאב הוא `v4` ושם ה־Release `V4`, כמו `v1`, `v2` ו־`v3`. גרסה ראשית `<major>.0.0` מקבלת tag `v<major>`; כל גרסה אחרת (למשל `4.1.0` או `4.0.0-beta.1`) מקבלת `v<version>`. ה־tag נגזר תמיד מ־`package.json`, ולא להפך. אין ליצור tag בטא לגרסה 4.
 
 1. מעדכנים את `version` ב־`package.json` (וב־`package-lock.json`, למשל `npm version 4.0.0 --no-git-tag-version`),
    ומתעדים את השינויים.
 2. commit, ומיזוג ל־`main`.
-3. יוצרים tag בשם `v<version>` בדיוק (למשל `v4.0.0-alpha.1`), ומפרסמים Release ממנו. גרסת אלפא או בטא:
-   מסמנים "pre-release".
+3. יוצרים tag לפי שיטת המספור למעלה (ל־`4.0.0`: `v4`), ומפרסמים Release ממנו. גרסה עם מקף (אלפא, בטא): מסמנים "pre-release".
+   גרסה ראשית רגילה אפשר לפרסם בתחילה כ־pre-release לתקופת הרצה ראשונית (V4 כך), ובסופה להסיר את הסימון על אותו tag.
 4. ה־workflow:
    - עושה checkout ל־tag;
-   - **נכשל אם ה־tag אינו `v` + הגרסה שב־`package.json`**;
+   - **נכשל אם ה־tag אינו `v<version>`, או `v<major>` כשהגרסה היא `<major>.0.0`** (שתי הצורות נגזרות מ־`package.json`; כל tag אחר נכשל);
+   - **נכשל אם גרסה עם מקף (`4.0.0-beta.1`) מתפרסמת בלי סימון pre-release.** כך `releases/latest` לא מצביע בטעות על בטא. גרסה בלי מקף מותר לפרסם גם כ־pre-release (תקופת הרצה ראשונית). אחרי תיקון הסימון, מחזירים את ה־Release לטיוטה ומפרסמים שוב (עריכה של Release שכבר פורסם לא מפעילה את ה־workflow);
    - מריץ typecheck, `npm test` (עם אותו `FC_SEED` מה־commit), build (עם הסריקה ותקציב הגודל) ו־E2E אופליין
      בתוצר ב־Chrome, ב־Edge וב־Firefox;
    - **בודק שהבנייה חוזרת על עצמה מה־tag:** בונה שוב ממחיקת `dist` ומשווה את ה־SHA-256 (§3). אי־התאמה
      מכשילה את ה־workflow לפני ההעלאה;
-   - מעלה את `OtzariaLinker.html`, `OtzariaLinker-<version>.html` ו־`SHA256SUMS` ל־Release (`--clobber`).
+   - מעלה את `OtzariaLinker.html`, `OtzariaLinker-<version>.html` (השם נגזר מ־`package.json`, למשל `OtzariaLinker-4.0.0.html`, גם כשה־tag הוא `v4`) ו־`SHA256SUMS` ל־Release (`--clobber`).
 5. בודקים שהקישור הקבוע מוריד את הגרסה החדשה, ושה־hash תואם ל־`SHA256SUMS`.
 
 אם ה־workflow נכשל, ל־Release לא יהיו קבצים. מתקנים, ומריצים שוב את ה־job (או מוחקים את ה־Release
@@ -112,7 +113,8 @@ job לכל סוג בדיקה (V7 §4.19), כדי שריצה אדומה תגיד 
 מה צריך לעשות (פעולת בעלים, לא קוד):
 
 1. מוודאים ש־`version` ב־`package.json` הוא `4.0.0` (או 4.x יציבה אחרת), ועוברים את §3–§4 כרגיל.
-2. מפרסמים את ה־Release ו**לא** מסמנים "pre-release". ה־workflow מעלה את `OtzariaLinker.html`.
+2. מפרסמים את ה־Release (V4 התחילה כ־pre-release לתקופת הרצה ראשונית: לכן הקישור הקבוע עדיין לא עובד). כשמחליטים לסיים את התקופה:
+   עורכים את ה־Release בדף שלו, מסירים "Set as a pre-release" ומסמנים "Set as the latest release", על אותו tag. הנכסים נשארים.
 3. בודקים: `curl -sIL https://github.com/Otzaria/OtzariaLinker/releases/latest/download/OtzariaLinker.html` מחזיר 200
    (ו־`gh release list` מסמן את 4.x כ־Latest). רק אז מעדכנים את ה־README: הקישור הקבוע כבר מוצג שם, עם הסבר שעדיין
    לא עובד, ומוחקים את ההסבר.

@@ -8,6 +8,8 @@ export type ErrorCode =
   | "export/unsafe-path"
   | "export/library-record-dropped"
   | "export/accounting"
+  /** an export that writes "ציטוט בטקסט" (INLINE_LINKER) records without the caller's explicit confirmation (connection-type.ts inlineLinkerExportNotice) */
+  | "export/inline-linker-unacknowledged"
   | "archive/too-many-entries"
   | "archive/too-large"
   | "archive/suspicious-ratio"

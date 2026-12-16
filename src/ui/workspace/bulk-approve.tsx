@@ -1,14 +1,14 @@
 import { useMemo, useState } from "preact/hooks";
 import { CONFIDENCE_LABELS, ENGINES, type Confidence, type EngineId } from "../../linking/automatic";
-import { BULK_DEFAULT_LEVELS } from "../../state/suggestions";
+import { BULK_DEFAULT_LEVELS, bulkLevelWarning } from "../../state/suggestions";
 import { useStore } from "../context";
 import { Icon } from "../icons/icon";
 
 /*
  * Approving many suggestions together (V5 UX audit U21, the owner's decision): the default stays one
  * by one — this is a closed section the user opens. It narrows to all pending suggestions, one book or
- * one method, at the levels ticked ("ודאית" and "גבוהה" to start with; "אפשרית" and "עמומה" only when
- * ticked); before anything is approved it says how many, per level, and how many file records they
+ * one method, at the levels ticked ("ודאית" to start with; "גבוהה", "אפשרית" and "עמומה" only when
+ * ticked, with a warning — the QA beta.1 precision re-sample found "גבוהה" wrong too often to be the default); before anything is approved it says how many, per level, and how many file records they
  * write; the approval is the ordinary one (store.suggestions.approve) — ONE undoable step, with its own
  * "ביטול האישור" right here.
  */
@@ -50,6 +50,7 @@ export function BulkApprove() {
     if (made) setDone({ n: made, label: store.linkState.value.undo.at(-1)?.label ?? "" });
   };
   const engineTitle = (id: string) => ENGINES.find((e) => e.id === id)?.title ?? id;
+  const warning = bulkLevelWarning(levels);
   const parts = LEVELS.filter((c) => preview.byLevel[c]).map((c) => `${n(preview.byLevel[c]!)} ${PLURAL[c]}`);
 
   return (
@@ -99,6 +100,11 @@ export function BulkApprove() {
           </label>
         ))}
       </fieldset>
+      {warning && (
+        <p class="warn-text bulk-warning" role="alert">
+          <Icon name="fl_warning" size={18} /> {warning}
+        </p>
+      )}
       <p class="bulk-preview" role="status">
         {count ? (
           <>
@@ -108,7 +114,7 @@ export function BulkApprove() {
         ) : (
           "אין הצעות ממתינות שמתאימות לבחירה."
         )}{" "}
-        הצעות "אפשרית" ו"עמומה" לא נכללות אלא אם סימנתם אותן.
+        הצעות "גבוהה", "אפשרית" ו"עמומה" לא נכללות אלא אם סימנתם אותן.
       </p>
       <div class="row">
         <button class="btn filled" disabled={!count || unread} onClick={approve} title={unread ? "מושבת: הקישורים שכבר יש במסד לא נקראו" : undefined}>

@@ -26,7 +26,7 @@ npm run build       # dist/OtzariaLinker.html
 2. `scripts/package-release.mjs` סורק את התוצר ונכשל אם יש בו משאב רשת או ממשק רשת, ואז יוצר
    `dist/OtzariaLinker.html`, `dist/OtzariaLinker-<version>.html` ו־`dist/SHA256SUMS`.
 
-גודל התוצר כ־1.6MB (הסקריפט נכשל מעל 2MiB, `BUDGET`). רוב המשקל: הקוד, שני הגופנים (כ־190KB), ה־WASM ונתוני הידע של מראי המקומות.
+גודל התוצר כ־1.94MiB (2,032,041 בתים ב־2026-12-15; הסקריפט נכשל מעל 2MiB = 2,097,152, `BUDGET`). רוב המשקל: הקוד, שני הגופנים (כ־190KB), ה־WASM ונתוני הידע של מראי המקומות.
 
 **שרת הפיתוח** נוח לעבודה על הממשק, אבל הוא רץ מ־`http://localhost` ולא מ־`file://`. בעיות של Worker,
 WASM או CSP מופיעות רק בקובץ הבנוי. לכן בודקים את התוצר: `npm run build`, ופותחים את

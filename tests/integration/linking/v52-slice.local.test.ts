@@ -13,6 +13,8 @@ import { fileBlob } from "../../validation/env";
  */
 const path = process.env.OTZARIA_PERSONAL_DB;
 
+// the two tests open a 100+ MB database and run the engines twice: 9-10 s on an idle machine, so the 5 s default of the integration project
+// failed them (QA beta.1: "Tests 1 failed | 1 passed (2)" with nothing else running); a data test names its own timeout like the others
 describe.runIf(path)("v52 slice (read-only)", () => {
   async function open() {
     const reg = new SourceRegistry();
@@ -46,7 +48,7 @@ describe.runIf(path)("v52 slice (read-only)", () => {
       expect(["certain", "high", "possible", "ambiguous"]).toContain(s.confidence);
       for (const side of [s.source, s.target]) expect((side.book.key === base.key ? headings : depHeadings).has(side.line)).toBe(false);
     }
-  });
+  }, 600_000);
 
   it("the book list is a corpus: titles name bases, and discovery proposes without linking anything", async () => {
     const { books } = await open();
@@ -54,5 +56,5 @@ describe.runIf(path)("v52 slice (read-only)", () => {
     expect(r.summary.titled).toBeGreaterThan(100);
     expect(r.proposals.every((p) => p.requiresReview)).toBe(true);
     expect(r.proposals.length + r.unresolved.length).toBe(r.summary.titled);
-  });
+  }, 600_000);
 });

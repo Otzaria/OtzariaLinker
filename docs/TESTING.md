@@ -42,8 +42,8 @@ npm run check                                       # typecheck + npm test + E2E
 `--project=chrome`.
 
 **WebKit (Safari) — אופציונלי, כבוי.** פרויקט רביעי, `webkit`, קיים רק כש־`PW_WEBKIT=1`. הדפדפן הוא הורדה נפרדת
-(`npx playwright install --with-deps webkit`), ולא נבדק אם הקובץ היחיד עולה בו מ־`file://` (Worker קלאסי מ־`blob:`,
-WASM מוטמע). ב־CI הוא רץ רק כשמשתנה המאגר `E2E_WEBKIT` הוא `true` (Settings → Secrets and variables → Actions →
+(`npx playwright install --with-deps webkit`), והקובץ היחיד עולה בו מ־`file://` (Worker קלאסי מ־`blob:`, WASM מוטמע), אבל בהרצה מלאה ב־Windows (16.12.2026)
+169 בדיקות נתנו 11 עברו, 2 דולגו ו־156 נכשלו (לא נחקר; הבנייה ל־Windows אינה Safari). WebKit לא אומת. ב־CI הוא רץ רק כשמשתנה המאגר `E2E_WEBKIT` הוא `true` (Settings → Secrets and variables → Actions →
 Variables), ב־job שאינו מכשיל את הריצה (`continue-on-error`).
 
 ```powershell
@@ -88,7 +88,7 @@ $env:PW_WEBKIT = "1"; npx playwright test --project=webkit
 | הודעות | חמש הודעות שגיאה: האחרונה בשורה אחת, ו"עוד 4 הודעות · כולן שגיאות" |
 
 כל מסך נבדק בשלושה רוחבים, `desktop` (1280×800), `tablet` (768×1024) ו־`phone` (390×844), וכל צילום פעמיים,
-בהיר וכהה: 21 בדיקות לכל רוחב (14 הראשונות, ושבע של מסכי סבב V6: כיסוי, סימון שורות בלי קישור, בחירת ספרים, יעדים נוספים, alt_toc, דף סוגי הקישור, התוכנית המודרכת) + בדיקה אחת של שוליים צרים בשולחן עבודה בלבד = 64 בדיקות, 134 צילומים (נמדד ב־2026-11-22 בספירת קובצי png). הרוחב הוא בלוק `describe` שנקבע **לפני**
+בהיר וכהה: 26 בדיקות לכל רוחב (14 הראשונות, שבע של מסכי סבב V6, וחמש של סבבים מאוחרים (הקישור המרבי, ניתוח מאגר, הזרימה המודרכת ועוד; הרשימה המלאה בפלט `--list`). שבע של סבב V6: כיסוי, סימון שורות בלי קישור, בחירת ספרים, יעדים נוספים, alt_toc, דף סוגי הקישור, התוכנית המודרכת) + בדיקה אחת של שוליים צרים בשולחן עבודה בלבד = 79 בדיקות, 176 קובצי png (נמדד ב־2026-12-15: `npx playwright test --config playwright.visual.config.ts --list` ו־`find tests/visual/__screenshots__ -name "*.png"`; חלק מהבדיקות מצלמות יותר ממסך אחד). הספירה במסמך הזה נוטה להתיישן, ולכן המספרים הם של התאריך הזה. הרוחב הוא בלוק `describe` שנקבע **לפני**
 שהדף נפתח, כי הפריסה ההתחלתית נבחרת לפי רוחב החלון (מתחת ל־1200 פיקסלים רשימת הספרים עוברת ללשונית "ספרים"
 של החלונית, מתחת ל־900 הכול עמודה אחת). ערכת הצבעים מתחלפת בתוך הבדיקה (`page.emulateMedia`), כי האפליקציה
 עוקבת אחרי `prefers-color-scheme` בזמן אמת; כך מגיעים לכל מסך פעם אחת לשני הצבעים. RTL נבדק בכל צילום (הממשק
@@ -99,7 +99,7 @@ $env:PW_WEBKIT = "1"; npx playwright test --project=webkit
 
 | מה משתנה בין מחשבים | מה עושים |
 |---|---|
-| גרסת הדפדפן (Chrome מתעדכן לבד; במחשב שלנו 157, ב־runner מה שבתמונה) | Chromium headless shell של Playwright, שהגרסה שלו נעולה בגרסת `@playwright/test` (‏1.65.0 → Chromium 158.0.8127.18): `npx playwright install chromium-headless-shell` |
+| גרסת הדפדפן (Chrome מתעדכן לבד; במחשב שלנו 157, ב־runner מה שבתמונה) | Chromium headless shell של Playwright, שהגרסה שלו נעולה בגרסת `@playwright/test` (‏1.65.2 → Chromium 159.0.8154.6): `npx playwright install chromium-headless-shell` |
 | גופן הממשק (Segoe UI, ‏Cascadia Mono/Consolas): גרסאות שונות בין בניות של Windows, וחסרים בתמונת שרת | `tests/visual/stable.ts` מצל על כל שם גופן מערכת שה־CSS מזכיר (`Segoe UI`, `Arial`, `Consolas`, `Cascadia Mono`, `David` ועוד) בגופן מוטמע: Assistant (OFL, ‏`tests/visual/fonts/`, מאתר הארגון) לטקסט, ו־Frank Ruhl CLM של האפליקציה לאשכולות עם טעמים, שאין ב־Assistant. גופן רשת באותו שם גובר על הגופן המותקן; שום דבר ב־`src/` לא משתנה. גופני הספרים מוטמעים ממילא |
 | גופן שבכל זאת הגיע מהמערכת | לפני כל צילום `fontLeaks` שואל את Chrome (DevTools, `CSS.getPlatformFontsForNode`) איזה גופן צייר כל אלמנט, ונכשל כשגופן מערכת צייר יותר גליפים ממספר הסמלים באלמנט (טקסט עברי או לטיני). סמלים שאין לאף גופן מוטמע (▾ ◂ ← → ✓) באים מגופני הליבה של Windows (Segoe UI Symbol, ‏Cambria Math, ‏Arial), שיש בכל Windows |
 | ClearType: במחשב שלנו הצילומים הישנים היו עם שוליים צבעוניים של subpixel (נמדד: פיקסלים עם R≠G≠B בקצוות של טקסט כהה), והם תלויים בהגדרות ClearType של המכונה | `--disable-lcd-text`: החלקה בגווני אפור בלבד |
@@ -158,7 +158,7 @@ npm run test:visual:update                                              # שינ
 
 ## 3. Property tests
 
-fast-check משמש איפה שיש אינווריאנטה שקל לנסח ושקשה לכסות בדוגמאות (12 קבצים; הרשימה נבנית מ־`grep -rl "fc.assert" tests`):
+fast-check משמש איפה שיש אינווריאנטה שקל לנסח ושקשה לכסות בדוגמאות (26 קבצים ב־2026-12-15; הטבלה מפרטת את הראשונים, והרשימה המלאה נבנית מ־`grep -rl "fc.assert" tests`):
 
 | קובץ | מה נבדק |
 |---|---|
@@ -190,7 +190,7 @@ fast-check משמש איפה שיש אינווריאנטה שקל לנסח וש�
 **דילוג אינו שקט.** ב־CI, ה־job `tests` כותב דוח JSON לכל סוג (unit, integration, contracts), ו־
 `scripts/ci/skipped-tests.mjs` מדפיס כל קובץ שדולג, כמה בדיקות, ואיזה משתנה חסר לו (גם בסיכום של הריצה ב־Actions).
 הוא **מכשיל** את הצעד כש: קובץ `*.local.test.ts` דולג אף שכל משתני התנאי שלו מוגדרים (התנאי שלו שבור). משתני התנאי הם כל משתנה סביבה שתנאי `runIf`/`skipIf` בקובץ קורא, ישירות או דרך קבוע (`V7_PERF`, `TITLE_FIT_SAMPLE` ולא רק `OTZARIA_*`), או מה שהערת `// gated-by: A B` בקובץ מונה; דילוג כשאחד מהם חסר הוא צפוי; קובץ שאינו
-תלוי נתונים דולג בלי `.skip`/`.todo`/`skipIf`/`runIf` בקוד שלו; או דוח חסר. מקומית:
+תלוי נתונים דולג בלי `.skip`/`.todo`/`skipIf`/`runIf` בקוד שלו; או דוח חסר. קובץ נתונים **בלי אף בדיקה** (`v7-load-staged` ו־`v7-robustness` רושמים בדיקה לכל שלב של `OTZARIA_LOAD_STAGES` / `OTZARIA_ROBUST_STAGES`) מופיע כשורה `SKIPPED 0/0` עם המשתנה שחסר לו, ונכשל אם כל משתני התנאי שלו מוגדרים. מקומית:
 
 ```powershell
 npx vitest run tests/integration --reporter=default --reporter=json --outputFile=reports/integration.json
@@ -240,7 +240,7 @@ npx vitest run tests/integration/linking/dibur-hamatchil/real-db.local.test.ts
 
 ## 4א. אימות מול נתונים אמיתיים (`npm run validate:real`)
 
-שמונה בדיקות שמשוות את הכלי לנתונים האמיתיים שבמחשב: המסד העדכני של אוצריא, עותק git של ספריית
+הבדיקות שמשוות את הכלי לנתונים האמיתיים שבמחשב: המסד העדכני של אוצריא, עותק git של ספריית
 אוצריא ומסדים זרים. הן לא רצות ב־`npm test` (תצורה נפרדת, `vitest.validation.config.ts`), וכל אחת
 מדולגת בלי משתני הסביבה שלה. הממצאים והמספרים: [`validation/REAL_DATA_REPORT.md`](validation/REAL_DATA_REPORT.md).
 "האם הכלי מפיק לפחות את הקישורים שכבר יש", לכל סוג קישור ועל כל הספרייה: [`validation/LIBRARY_BENCHMARK.md`](validation/LIBRARY_BENCHMARK.md).

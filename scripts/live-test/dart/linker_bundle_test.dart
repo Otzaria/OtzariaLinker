@@ -62,6 +62,33 @@ final bundlePath = env['OTZ_LINKER_BUNDLE'];
 final slicePath = env['OTZ_LINKER_SLICE'];
 final attachedPath = env['OTZ_LINKER_ATTACHED'];
 
+/// The Otzaria version under test: "stable" (0.9.98.3+809) or "dev" (the default). They differ in what this file checks:
+/// attached personal databases exist only in dev, and dev changed two behaviours the file first recorded (an official
+/// commentary of a personal base is no longer reversed, and a personal links file whose book name exists in two places is
+/// reported as ambiguous). The expectations below say which is which; see docs/validation/V4_LIVE_OTZARIA.md.
+final isStable = env['OTZ_APP_FLAVOR'] == 'stable';
+
+/// `UserImportLibraryResult.added` exists only in dev (stable: `rebuild`, which then holds the same since the library is empty).
+int linksApplied(Object? outcome) {
+  final dynamic o = outcome;
+  try {
+    return o.added.linksApplied as int;
+  } on NoSuchMethodError {
+    return o.rebuild.linksApplied as int;
+  }
+}
+
+/// `applyForFolder(attachedLibraries: …)` exists only in dev; called dynamically so that the same file compiles on both.
+Future<List<String>> applyFolder(String folderPath, List<({String slug, String path, bool immutable, bool visible})> libraries) async {
+  final named = <Symbol, Object?>{
+    #userDb: userRepo.database,
+    #folderPath: folderPath,
+    #officialRepository: SeforimRepository(officialDb),
+    if (!isStable) #attachedLibraries: libraries,
+  };
+  return (await Function.apply(UserSidecarSync.applyForFolder, const [], named)) as List<String>;
+}
+
 /// What the app did, per case — written to OTZ_LINKER_OUT for the record.
 final observed = <String, Object?>{};
 
@@ -143,10 +170,13 @@ Future<List<String>> linesOf(String title) async {
 
 Future<List<Map<String, Object?>>> userLinkRows() async {
   final db = await userRepo.database.database;
+  // stable has no sourceDb/targetDb columns (attached databases are dev-only): select NULL for what the schema lacks
+  final have = {for (final c in db.select('PRAGMA table_info(user_link)')) c['name'] as String};
+  String col(String c) => have.contains(c) ? c : 'NULL AS $c';
   return db
       .select(
-        'SELECT sourceTitle, sourceIsUserBook, sourceDb, sourceLineIndex, sourceLineIndexEnd, '
-        'targetTitle, targetIsUserBook, targetDb, targetLineIndex, targetLineIndexEnd, '
+        'SELECT sourceTitle, sourceIsUserBook, ${col('sourceDb')}, sourceLineIndex, sourceLineIndexEnd, '
+        'targetTitle, targetIsUserBook, ${col('targetDb')}, targetLineIndex, targetLineIndexEnd, '
         'connectionType, anchorStart, anchorEnd, anchorLabel, targetRef, source '
         'FROM user_link ORDER BY id',
       )
@@ -351,7 +381,8 @@ void main() {
         expect(c.linksPanel, ['$base:9 REFERENCE'], reason: 'citing:$line');
       }
       expect(await (await panelsAt(citing, 7)).all.single.content, startsWith('[ב-9]'));
-      expect((await panelsAt(base, 9)).linksPanel, ['$citing:7 REFERENCE']);
+      // the inverse of a source range: stable shows the FIRST source line only ("7"); dev shows the whole range ("7-8")
+      expect((await panelsAt(base, 9)).linksPanel, [isStable ? '$citing:7 REFERENCE' : '$citing:7-8 REFERENCE']);
       final back = (await panelsAt(base, 9)).all.single;
       seen['L6 base:9 back'] = '${back.index2}-${back.index2End}';
       // L7: citing:9 → base:11 (the line AFTER "פרק ב")
@@ -397,9 +428,9 @@ void main() {
       final path = p.join(bundlePath!, booksDir, '$citing' '_links.json');
       final library = UserImportLibrary(userRepo.database);
       final outcome = await library.addFiles([path]);
-      observed['settingsImport'] = {'links': outcome.added.linksApplied, 'errors': outcome.allErrors};
+      observed['settingsImport'] = {'links': linksApplied(outcome), 'errors': outcome.allErrors};
       expect(outcome.allErrors, isEmpty);
-      expect(outcome.added.linksApplied, 3);
+      expect(linksApplied(outcome), 3);
       final rows = await userLinkRows();
       expect(rows.where((r) => r['source'] == null), hasLength(3));
       expect((await panelsAt(citing, 9)).linksPanel, ['$base:11 REFERENCE']);
@@ -416,7 +447,7 @@ void main() {
       final before = (await userLinkRows()).length;
       final library = UserImportLibrary(userRepo.database);
       final outcome = await library.addFiles([path]);
-      observed['N1'] = {'links': outcome.added.linksApplied, 'errors': outcome.allErrors};
+      observed['N1'] = {'links': linksApplied(outcome), 'errors': outcome.allErrors};
       expect(outcome.allErrors.join('\n'), contains('סוג קישור לא מוכר: "commentry"'));
       expect((await userLinkRows()).length, before);
       // N1a (the valid record of the rejected file) is not there: only L4's inverse
@@ -472,18 +503,15 @@ void main() {
       observed['update'] = seen;
     });
 
-    test('several databases (dbs/): a personal database attached as a library', () async {
+    test('several databases (dbs/): a personal database attached as a library', skip: isStable ? 'attached personal databases exist only in dev' : null, () async {
       final seen = <String, Object?>{};
-      final attached = File(attachedPath!).copySync(p.join(temp.path, 'attached.db'));
+      // a dev Otzaria reports a library holding a book named like an official one as ambiguous (see the clash test below), so
+      // this test attaches a slice WITHOUT a בראשית (OTZ_LINKER_ATTACHED_CLEAN); the clash itself is tested separately
+      final attached = File(env['OTZ_LINKER_ATTACHED_CLEAN'] ?? attachedPath!).copySync(p.join(temp.path, 'attached.db'));
       final dbs = Directory(p.join(temp.path, 'books', 'dbs'));
       copyDir(Directory(p.join(bundlePath!, 'dbs')), dbs);
       final libraries = [(slug: slug, path: attached.path, immutable: true, visible: true)];
-      final errors = await UserSidecarSync.applyForFolder(
-        userDb: userRepo.database,
-        folderPath: dbs.path,
-        officialRepository: SeforimRepository(officialDb),
-        attachedLibraries: libraries,
-      );
+      final errors = await applyFolder(dbs.path, libraries);
       seen['errors'] = errors;
       expect(errors, isEmpty);
       final rows = (await userLinkRows()).where((r) => (r['source'] as String?)?.contains('${p.separator}dbs${p.separator}') ?? false).map(rowKey).toList();
@@ -525,12 +553,7 @@ void main() {
     test('R1: a personal base with an OFFICIAL commentary (commentary) — stored reversed', () async {
       final dir = Directory(p.join(temp.path, 'books', 'reversed'));
       copyDir(Directory(p.join(bundlePath!, 'reversed')), dir);
-      final errors = await UserSidecarSync.applyForFolder(
-        userDb: userRepo.database,
-        folderPath: dir.path,
-        officialRepository: SeforimRepository(officialDb),
-        attachedLibraries: const [],
-      );
+      final errors = await applyFolder(dir.path, const []);
       expect(errors, isEmpty);
       final rows = (await userLinkRows()).where((r) => (r['source'] as String?)?.contains('${p.separator}reversed${p.separator}') ?? false).map(rowKey).toList();
       final rashiCat = (await officialDb.database).select('SELECT categoryId FROM book WHERE title = ?', [rashi]).single['categoryId'] as int;
@@ -544,30 +567,35 @@ void main() {
         'rashi:5': {'commentaryPanel': r.commentaries, 'linksPanel': r.linksPanel},
         'rashi commentators': await commentatorsOf(rashi),
       };
-      // what the app does: the official commentary becomes the BASE of the personal book
-      expect(rows, ['$rashi (רשמי):5 → $base:12 COMMENTARY']);
-      expect(await commentatorsOf(base), isNot(contains(rashi)));
-      expect(b.linksPanel, contains('$rashi:5 SOURCE [o]')); // (L7 lands on line 12 too, after check 15)
-      expect(await commentatorsOf(rashi), [base]);
-      expect(r.commentaries, ['$base:12 COMMENTARY']);
+      if (isStable) {
+        // stable 0.9.98.3+809 (Otzaria issue #5221): the official commentary becomes the BASE of the personal book
+        expect(rows, ['$rashi (רשמי):5 → $base:12 COMMENTARY']);
+        expect(await commentatorsOf(base), isNot(contains(rashi)));
+        expect(b.linksPanel, contains('$rashi:5 SOURCE [o]')); // (L7 lands on line 12 too, after check 15)
+        expect(await commentatorsOf(rashi), [base]);
+        expect(r.commentaries, ['$base:12 COMMENTARY']);
+      } else {
+        // dev: no longer reversed. The personal base keeps the record as the file says it (base → commentary): rashi is its commentary
+        expect(rows, ['$base:12 → $rashi (רשמי):5 COMMENTARY']);
+        expect(await commentatorsOf(base), contains(rashi));
+        expect(b.commentaries, contains('$rashi:5 COMMENTARY [o]'));
+        expect(await commentatorsOf(rashi), isNot(contains(base)));
+      }
     });
 
-    test('title clashes: a personal-database book named like an official book binds to the OFFICIAL one', () async {
-      // the attached slice also holds a בראשית; a file made for IT lands on the official בראשית
+    test('title clashes: a personal-database book named like an official book', skip: isStable ? 'attached personal databases exist only in dev' : null, () async {
+      // the attached slice also holds a בראשית; a file made for IT. The first version of this check (dev 36dad5bcd) saw it bound
+      // silently to the official בראשית (Otzaria issue #5222); dev now reports it as ambiguous and applies nothing
       final dir = Directory(p.join(temp.path, 'books', 'clash'))..createSync(recursive: true);
       File(p.join(dir.path, '$genesis' '_links.json')).writeAsStringSync(
         '[{"line_index_1": 9, "heRef_2": "x", "path_2": "$citing.txt", "line_index_2": 2, "Conection Type": "reference"}]',
       );
-      final errors = await UserSidecarSync.applyForFolder(
-        userDb: userRepo.database,
-        folderPath: dir.path,
-        officialRepository: SeforimRepository(officialDb),
-        attachedLibraries: [(slug: slug, path: p.join(temp.path, 'attached.db'), immutable: true, visible: true)],
-      );
+      final attachedClash = File(attachedPath!).copySync(p.join(temp.path, 'attached-clash.db'));
+      final errors = await applyFolder(dir.path, [(slug: slug, path: attachedClash.path, immutable: true, visible: true)]);
       final rows = (await userLinkRows()).where((r) => (r['source'] as String?)?.contains('${p.separator}clash${p.separator}') ?? false).map(rowKey).toList();
       observed['clash attached'] = {'errors': errors, 'rows': rows};
-      expect(errors, isEmpty);
-      expect(rows, ['$genesis (רשמי):9 → $citing:2 REFERENCE']);
+      expect(errors.join('\n'), contains('קיים ביותר ממקור אחד'));
+      expect(rows, isEmpty);
     });
 
     test('title clashes: a personal TEXT book named like an official book rejects the whole file', () async {
@@ -581,7 +609,8 @@ void main() {
       final details = [for (final (t, r) in result.failedDetails) '$t: $r'];
       observed['clash txt'] = {'added': result.addedBooks, 'failedBooks': result.failedBooks, 'failedDetails': details};
       expect(result.addedBooks, 1);
-      expect(details.join('\n'), contains('קיים גם בספרייה האישית וגם ברשמית'));
+      // the message changed between the versions (stable: the old wording; dev: "more than one source")
+      expect(details.join('\n'), contains(isStable ? 'קיים גם בספרייה האישית וגם ברשמית' : 'קיים ביותר ממקור אחד'));
       // the scan reports it only through failedDetails; failedBooks stays 0 (custom_folders_bloc.dart
       // shows the error only when failedBooks > 0)
       expect(result.failedBooks, 0);

@@ -1006,7 +1006,8 @@ export class GuidedFlowState {
     if (!b || this.stale.peek()) return false;
     const files = b.files.length + b.altToc.files.length;
     if (!files) return false;
-    this.host.exchange.saveExport(b);
+    // saveExport refuses (and says why) when the plan writes "ציטוט בטקסט" and the user has not confirmed it: nothing was downloaded
+    if (this.host.exchange.saveExport(b) === false) return false;
     this.downloaded.value = files > 1 ? `ירד קובץ ZIP עם ${files.toLocaleString("he")} קבצים ודוח.` : "הקובץ ירד.";
     return true;
   }

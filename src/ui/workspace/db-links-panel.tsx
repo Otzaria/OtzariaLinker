@@ -125,7 +125,7 @@ function Loaded({ summary }: { summary: DbLinkSummary }) {
       <FlagFilter summary={summary} />
       <div class="filters" role="group" aria-label="כיוון">
         {(["all", "out", "in"] as const).map((d) => (
-          <button key={d} class="chip" aria-pressed={(f.dir ?? "all") === d} onClick={() => s.setFilter({ dir: d === "all" ? undefined : d })} title={d === "out" ? `הספר הוא הצד המקשר של הקישור במסד${advanced ? " (side 0)" : ""}` : d === "in" ? `הספר הוא הצד המקושר של הקישור במסד${advanced ? " (side 1)" : ""}` : undefined}>
+          <button key={d} class="chip" aria-pressed={(f.dir ?? "all") === d} onClick={() => s.setFilter({ dir: d === "all" ? undefined : d })} title={d === "out" ? `הספר הוא צד המקור של הקישור במסד${advanced ? " (side 0)" : ""}` : d === "in" ? `הספר הוא צד היעד של הקישור במסד${advanced ? " (side 1)" : ""}` : undefined}>
             {d === "all" ? "שני הכיוונים" : d === "out" ? "יוצאים" : "נכנסים"} <span class="count">{(d === "all" ? summary.total : summary[d]).toLocaleString("he")}</span>
           </button>
         ))}

@@ -326,7 +326,7 @@ const singleOf = (s: LinkSide): LinkSide => {
   return rest;
 };
 
-const ROLE_TEXT = { source: "בספר המקשר", target: "בספר שאליו מקשרים" } as const;
+const ROLE_TEXT = { source: "בספר המקור", target: "בספר היעד" } as const;
 
 /**
  * The run's suggestions with the range of each side set by `options` (see RunRangeMode). Pure; the input is not changed, a suggestion

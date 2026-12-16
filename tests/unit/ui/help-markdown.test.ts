@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { DOCS_BASE, renderGuide, slug } from "../../../src/ui/help/markdown";
+import { DOCS_BASE, releaseTag, renderGuide, slug } from "../../../src/ui/help/markdown";
 
 describe("help: the guide rendered inside the tool", () => {
   const guide = readFileSync(resolve("docs/USER_GUIDE.md"), "utf8");
@@ -35,6 +35,16 @@ describe("help: the guide rendered inside the tool", () => {
     expect(x).toContain("<code>&lt;sup&gt;</code>");
     expect(x).not.toContain("javascript:");
     expect(x).not.toMatch(/<(?!\/?(p|kbd|code|a)\b)/);
+  });
+
+  it("the docs links name the tag the release workflow accepts: v<major> for <major>.0.0 (v4), v<version> otherwise", () => {
+    // release.yml: the tag of 4.0.0 is v4 (like v1, v2, v3), so blob/v4.0.0/docs/ would answer 404 forever
+    expect(releaseTag("4.0.0")).toBe("v4");
+    expect(releaseTag("12.0.0")).toBe("v12");
+    expect(releaseTag("4.1.0")).toBe("v4.1.0");
+    expect(releaseTag("4.0.1")).toBe("v4.0.1");
+    expect(releaseTag("4.0.0-beta.1")).toBe("v4.0.0-beta.1");
+    expect(releaseTag("4.0.0-alpha.0")).toBe("v4.0.0-alpha.0");
   });
 
   it("links: anchors, other docs, and the web", () => {

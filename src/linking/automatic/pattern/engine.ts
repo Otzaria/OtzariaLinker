@@ -13,7 +13,7 @@ import { dafElement, kindOfWord, kindWord, parseHeading, type PathElement } from
 import { analyzeBook } from "../headings/structure";
 import { capSpanned, confidenceOf, DEFAULT_THRESHOLDS, type Candidate, type ConfidenceThresholds, type EngineBook, type EngineContext, type EngineResult, type Reason, type Suggestion } from "../types";
 import { parseAmud, parseRefNumeral } from "./numerals";
-import { bookMatches, otherBook } from "./books";
+import { bookMatches, directionBefore, namesTarget, otherBook } from "./books";
 import { DEFAULT_PRESET, presetById, type PatternPreset } from "./presets";
 import { compilePattern, type GroupSpec } from "./template";
 import { TargetTree, type RefPath } from "./tree";
@@ -93,6 +93,14 @@ export interface PatternOptions extends SefariaOwnedOption {
 const ENGINE = "pattern";
 const PROGRESS_EVERY = 500;
 const SCORE = { exact: 1, reset: 0.9, ambiguous: 0.9 } as const;
+/**
+ * The highest score of a reference that rests on a reading and not on evidence (below "high"; only "certain" is approved in bulk, and the
+ * lower tiers are reviewed one by one): a place that may belong to another book (foreign place), a place taken from headings that the
+ * database's own reference of the line contradicts, a word that is probably not a reference at all.
+ */
+const NO_EVIDENCE = 0.8;
+/** the share of a book's lines whose database reference agrees with their headings, for the heRef check to be trusted; and the least lines */
+const HEREF_TRUST = { share: 0.8, lines: 8 } as const;
 /** a line that only continues the reference above it */
 const CARRY_CAP = 0.9;
 const MAX_RANGE = 40;
@@ -279,7 +287,7 @@ function regexFinder(regex: RegExp, options: PatternOptions, all: boolean): Find
   const gematria = options.gematria !== false;
   return (text, line, pos) => {
     const out: (Match | { line: number; reason: Reason })[] = [];
-    const map = visibleMap(text);
+    const map = visibleMap(text, { doubleApostropheIsGershayim: true });
     regex.lastIndex = 0;
     for (const m of map.text.matchAll(regex)) {
       if (!m[0].length) continue;
@@ -303,7 +311,7 @@ function regexFinder(regex: RegExp, options: PatternOptions, all: boolean): Find
 /** A template (a preset, or the user's own with placeholders): every group says what its part is. */
 function templateFinder(regex: RegExp, groups: readonly GroupSpec[], all: boolean, chain: boolean, stats: { notNumbers: number; samples: string[] }): Finder {
   return (text, line, pos) => {
-    const map = visibleMap(text);
+    const map = visibleMap(text, { doubleApostropheIsGershayim: true });
     const vis = map.text;
     regex.lastIndex = 0;
     const out: Match[] = [];
@@ -571,6 +579,28 @@ function treePlacer(source: EngineBook, target: EngineBook, options: PatternOpti
   // ("ברש"י שבת טז ע"ב ד"ה… יז ע"א ד"ה…", "פי"ח דשבת … שם משנה א")
   let sticky: { line: number; book: string } | null = null;
   let previous: { line: number; path: readonly PathElement[] } | null = null;
+  // the database's own reference of a source line against the heading path the engine read: a book's lines agree almost always, and
+  // a line that does not has a heading that is missing or wrong in the text (the check is used only for a book that agrees)
+  let agreement: boolean | undefined;
+  const headingsContradictHeRef = (pos: number, context: readonly PathElement[]): boolean => {
+    const first = heRefFirstLevel(source.lines[pos]?.heRef, source.book.title);
+    const outer = context.find(comparable)?.n;
+    if (first === null || outer === undefined || first === outer) return false;
+    if (agreement === undefined) {
+      let both = 0;
+      let agree = 0;
+      for (let k = 0; k < source.lines.length; k++) {
+        const l = source.lines[k]!;
+        const f = l.heading === null ? heRefFirstLevel(l.heRef, source.book.title) : null;
+        const o = f === null ? undefined : sourceStructure?.lines[k]?.path.find(comparable)?.n;
+        if (f === null || o === undefined) continue;
+        both++;
+        if (f === o) agree++;
+      }
+      agreement = both >= HEREF_TRUST.lines && agree >= both * HEREF_TRUST.share;
+    }
+    return agreement;
+  };
   return (m) => {
     let other = guardBooks && m.before !== undefined ? otherBook(m.before, m.after ?? "", target.book.title, tree.structure.kinds) : undefined;
     if (other) sticky = { line: m.line, book: other };
@@ -591,9 +621,59 @@ function treePlacer(source: EngineBook, target: EngineBook, options: PatternOpti
     const context = ibid ? previous!.path : (sourceStructure?.lines[m.pos]?.path ?? []);
     const p = tree.place({ elements, ...(m.ref.to !== undefined ? { to: m.ref.to } : {}) }, ibid ? context : context, { ...opts, context: useContext || ibid });
     if (!("unplaced" in p)) previous = { line: m.line, path: tree.pathAt(p.target.line) ?? elements };
-    if ("unplaced" in p || !m.ambiguous || p.score <= SCORE.ambiguous) return p;
-    return { ...p, score: SCORE.ambiguous, warnings: [...p.warnings, r("pattern/ambiguous-number", `המספר "${m.token}" הוא גם מילה רגילה; כדאי לוודא שזו באמת הפניה.`)] };
+    if ("unplaced" in p) return p;
+    let placed: Placed = p;
+    if (m.ambiguous && placed.score > SCORE.ambiguous)
+      placed = { ...placed, score: SCORE.ambiguous, warnings: [...placed.warnings, r("pattern/ambiguous-number", `המספר "${m.token}" הוא גם מילה רגילה; כדאי לוודא שזו באמת הפניה.`)] };
+    if (m.ambiguous && prefixedKindWord(m.shown))
+      placed = capped(placed, "pattern.prefixed-kind-word", r("pattern/prefixed-kind-word", `לפני מילת הסוג יש "ה" או "ל" ("הסימן", "לסימן") והמספר "${m.token}" הוא גם מילה רגילה. זה כנראה משפט ולא הפניה, ולכן ההצעה אפשרית בלבד.`));
+    if (!ibid && useContext && m.before !== undefined && !m.name && m.book === undefined) {
+      const foreign = foreignPlace(m.ref.elements, context);
+      if (foreign && !(directionAgrees(directionBefore(m.before), foreign) || namesTarget(m.before, target.book.title)))
+        placed = capped(
+          placed,
+          "pattern.foreign-place",
+          r("pattern/foreign-place", `ההפניה היא ל${foreign.ref.label} ושורת המקור נמצאת ב${foreign.own.label}. אין לפניה "לעיל" או "לקמן" שמתאימים למספר, וגם לא שם של ספר היעד, ולכן אי אפשר לדעת שהיא לא הפניה לספר אחר. היא לבדיקה ולא לאישור בקבוצה.`),
+        );
+    }
+    if (!ibid && placed.rules.includes("pattern.context") && headingsContradictHeRef(m.pos, context))
+      placed = capped(placed, "pattern.context-heref", r("pattern/context-heref", `הסימן נלקח מכותרות הטקסט (${outerLabelOf(context)}), אבל ההפניה של שורת המקור במסד היא "${source.lines[m.pos]?.heRef ?? ""}". ההצעה לבדיקה ולא לאישור בקבוצה.`));
+    return placed;
   };
+}
+
+/** lower the score to NO_EVIDENCE (never raise it), and say why */
+function capped(p: Placed, rule: string, warning: Reason): Placed {
+  return p.score <= NO_EVIDENCE ? p : { ...p, score: NO_EVIDENCE, warnings: [...p.warnings, warning], rules: [...p.rules, rule] };
+}
+
+/** "הסימן מה", "לסימן לא": a kind word with the article or "ל" in front is a noun in a sentence, not the start of a reference */
+function prefixedKindWord(shown: string): boolean {
+  const w = shown.trim().split(/\s+/)[0] ?? "";
+  return w.length > 2 && /^[הלכ]/.test(w) && !kindOfWord(w) && kindOfWord(w.slice(1)) !== null;
+}
+
+/** a numbered level that can be compared between a reference and the source's headings (not a daf with its sides, not a name, not a bare marker) */
+const comparable = (e: PathElement): boolean => e.n !== undefined && e.kind !== "daf" && e.kind !== "amud" && e.kind !== "name" && e.kind !== "?";
+const outerLabelOf = (path: readonly PathElement[]): string => path.find(comparable)?.label ?? "";
+
+/**
+ * The reference starts at a level the source line's OWN place also has (a "סימן ג'" in a comment under "סימן ב"), with another number:
+ * a reference to some other place. A reference that starts deeper ("סעיף ג") takes the source's own upper levels and is not one.
+ */
+function foreignPlace(refElements: readonly PathElement[], context: readonly PathElement[]): { readonly ref: PathElement; readonly own: PathElement } | null {
+  const ref = refElements[0];
+  // only a סימן: works are cited by their סימן number (responsa, novellae, other books of halacha), so a bare "סימן ג'" is often not the
+  // target's. Chapters and halachot are cited with the name of the work (the guard of books.ts finds it): in the hand check of the
+  // real commentaries on a tractate and on a Rambam book every such reference was the target's (12/12, 26/26: docs/AUTOMATION_ENGINE.md §7.5)
+  if (!ref || ref.kind !== "siman" || !comparable(ref)) return null;
+  const own = context.find(comparable);
+  return own && own.kind === ref.kind && own.n !== ref.n ? { ref, own } : null;
+}
+
+/** "לעיל" with a smaller number, "לקמן" with a larger one: the work pointing into itself */
+function directionAgrees(dir: "back" | "forward" | null, f: { readonly ref: PathElement; readonly own: PathElement }): boolean {
+  return (dir === "back" && f.ref.n! < f.own.n!) || (dir === "forward" && f.ref.n! > f.own.n!);
 }
 
 /**
@@ -642,6 +722,13 @@ function chapterPlacer(target: EngineBook, notes: Reason[], found: readonly Matc
       rules: [agrees ? "pattern.chapters-agree" : "pattern.chapters-differ"],
     };
   };
+}
+
+/** the first level of a line's database reference as a number ("מחצית השקל,  תקטו, יד, א" → 515), or null when it is not one */
+function heRefFirstLevel(heRef: string | null | undefined, title: string): number | null {
+  if (!heRef || !heRef.startsWith(title)) return null;
+  const first = heRef.slice(title.length).split(",").map((x) => x.trim()).find(Boolean);
+  return first ? (parseRefNumeral(first, false)?.n ?? null) : null;
 }
 
 /** heRef_2 of a target line: the database's own reference when it has one, else title + heading path (levels 2+). */

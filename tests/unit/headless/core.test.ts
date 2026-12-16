@@ -75,4 +75,46 @@ describe("the headless core", () => {
     expect(await c.save(plan)).toEqual([plan.files[0]!.name]);
     expect(s.files.get(`linker/${plan.files[0]!.name}`)).toBe(plan.files[0]!.text);
   });
+
+  /*
+   * Issue #23: "ציטוט בטקסט" (INLINE_LINKER) is a type of Otzaria's development builds; a stable Otzaria rejects the whole file that holds one.
+   * The core's default purpose is "private", so an export that WRITES one must be asked for: no silent file.
+   */
+  describe("INLINE_LINKER", () => {
+    async function inlineLinks() {
+      const { core: c } = core();
+      const run = await c.runPair("dibur-hamatchil", otzariaBookKey(C), otzariaBookKey(B));
+      const links = c.approve(run);
+      const first = links[0]!;
+      const inline = { ...first, declaredType: "INLINE_LINKER", anchor: { rawStart: 0, rawEnd: 3 } };
+      return { c, links: [inline, ...links.slice(1)] };
+    }
+
+    it("the default (private) export that would write one throws export/inline-linker-unacknowledged, naming the stable version", async () => {
+      const { c, links } = await inlineLinks();
+      const err = await c.exportFiles(links).then(() => null, (e: unknown) => e as { code?: string; message: string });
+      expect(err?.code).toBe("export/inline-linker-unacknowledged");
+      expect(err?.message).toContain("0.9.98.3+809");
+      expect(err?.message).toContain("acknowledgeInlineLinker");
+    });
+
+    it("with acknowledgeInlineLinker the file is written, with the type in it", async () => {
+      const { c, links } = await inlineLinks();
+      const plan = await c.exportFiles(links, { acknowledgeInlineLinker: true });
+      expect(plan.files[0]!.text).toContain("INLINE_LINKER");
+    });
+
+    it("the library purpose holds it back, with no confirmation to ask for: nothing is written for it", async () => {
+      const { c, links } = await inlineLinks();
+      const plan = await c.exportFiles(links, { purpose: "submission" });
+      expect(plan.files.every((f) => !f.text.includes("INLINE_LINKER"))).toBe(true);
+      expect(plan.heldBack.some((h) => h.problems.some((p) => p.code === "export/inline-linker-private-only"))).toBe(true);
+    });
+
+    it("an export without the type needs no confirmation", async () => {
+      const { core: c } = core();
+      const links = c.approve(await c.runPair("dibur-hamatchil", otzariaBookKey(C), otzariaBookKey(B)));
+      await expect(c.exportFiles(links)).resolves.toMatchObject({ heldBack: [] });
+    });
+  });
 });

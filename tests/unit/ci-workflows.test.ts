@@ -73,6 +73,53 @@ describe("ci.yml", () => {
   });
 });
 
+describe("release.yml", () => {
+  const release = read(".github/workflows/release.yml");
+  const all = runs(release);
+
+  const tagStep = release.split("\n      - ").find((b) => b.includes("Tag matches package.json version"));
+
+  it("runs when a Release is published, checks out its tag and fails when the tag is neither v<version> nor, for <major>.0.0, v<major>", () => {
+    expect(release).toMatch(/release:\n\s+types: \[published\]/);
+    expect(release).toContain("ref: ${{ github.event.release.tag_name }}");
+    expect(tagStep, "a step that compares the tag with package.json").toBeTruthy();
+    expect(tagStep).toContain("TAG: ${{ github.event.release.tag_name }}");
+    expect(tagStep).toContain("require('./package.json').version");
+    // exactly two spellings pass, both derived from package.json: v<version>, and v<major> only for a plain <major>.0.0
+    expect(tagStep).toContain('[ "$TAG" = "v$version" ]');
+    expect(tagStep).toContain('[ "$version" = "$major.0.0" ] && [ "$TAG" = "v$major" ]');
+    expect(tagStep).toMatch(/exit 1/);
+    // and it runs before anything is built or attached
+    expect(release.indexOf("Tag matches package.json version")).toBeLessThan(release.indexOf("npm run build"));
+  });
+
+  it("the versioned asset is named after package.json, not after the tag (the tag of 4.0.0 is v4)", () => {
+    const upload = release.split("\n      - ").find((b) => b.includes("gh release upload"))!;
+    expect(upload).toContain("require('./package.json').version");
+    expect(upload).not.toContain("${TAG#v}");
+  });
+
+  it("a version with a hyphen must be published as a pre-release; a plain one may start as one (releases/latest must never point at a beta)", () => {
+    // GitHub's releases/latest is the newest non-pre-release: a beta published without the box ticked would take the
+    // permanent download link away from the stable build. A plain version published as a pre-release for a trial
+    // period is promoted later by clearing the box on the same tag
+    const step = release.split("\n      - ").find((b) => b.includes("github.event.release.prerelease"));
+    expect(step, "a step that reads github.event.release.prerelease").toBeTruthy();
+    expect(step).toMatch(/PRERELEASE: \$\{\{ github\.event\.release\.prerelease \}\}/);
+    expect(step).toMatch(/\*-\*\)/);
+    expect(step).toContain('[ "$PRERELEASE" != "true" ]');
+    expect(step).toMatch(/exit 1/);
+    // and it runs before anything is built or attached
+    expect(release.indexOf("github.event.release.prerelease")).toBeLessThan(release.indexOf("npm run build"));
+  });
+
+  it("builds twice and compares before it attaches the three files", () => {
+    expect(all.indexOf("test \"$sha1\" = \"$sha2\"")).toBeGreaterThan(-1);
+    expect(all.indexOf("test \"$sha1\" = \"$sha2\"")).toBeLessThan(all.indexOf("gh release upload"));
+    for (const f of ["dist/OtzariaLinker.html", "dist/OtzariaLinker-${version}.html", "dist/SHA256SUMS"]) expect(all).toContain(f);
+  });
+});
+
 describe("heavy.yml", () => {
   it("is manual only", () => {
     expect(heavy).toMatch(/^on:\n {2}workflow_dispatch:\n/m);
@@ -185,6 +232,23 @@ describe("scripts/ci/skipped-tests.mjs", () => {
     expect(missing.stdout).toContain("SOME_FLAG not set (set: OTZARIA_DB)");
     const all = run([report({ [src]: ["skipped"] })], { OTZARIA_DB: "/x.db", SOME_FLAG: "1" });
     expect(all.status).toBe(1);
+  });
+
+  // QA beta.1: v7-load-staged and v7-robustness register one test per stage of OTZARIA_LOAD_STAGES / OTZARIA_ROBUST_STAGES, so without the
+  // variable the file has NO test at all: it "passed" with 0 assertions and the report never named it (97 skips listed, 2 files hidden)
+  it("a local-data file with no registered test is listed with the variable it waits for, and fails when that variable is set", () => {
+    const STAGED = "tests/integration/state/v7-load-staged.local.test.ts";
+    const missing = run([report({ [STAGED]: [], [PLAIN]: ["passed"] })], { OTZARIA_DB: "/x.db" });
+    expect(missing.status, missing.stderr).toBe(0);
+    expect(missing.stdout).toContain(`SKIPPED   0/0   ${STAGED} — no test registered (one is made per stage): needs local data: OTZARIA_LOAD_STAGES not set (set: OTZARIA_DB)`);
+    expect(missing.stdout).toContain("Tests run: 1. Tests skipped: 0 in 1 file(s).");
+    const set = run([report({ [STAGED]: [] })], { OTZARIA_DB: "/x.db", OTZARIA_LOAD_STAGES: "10" });
+    expect(set.status).toBe(1);
+    expect(set.stderr).toContain(`${STAGED}: no test was registered although its gate variables are set`);
+  });
+
+  it("an ordinary file with no registered test is not the script's business", () => {
+    expect(run([report({ [PLAIN]: [] })]).status).toBe(0);
   });
 
   it("fails when a report is missing (the test step did not run)", () => {

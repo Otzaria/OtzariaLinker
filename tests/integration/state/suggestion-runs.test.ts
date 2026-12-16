@@ -117,4 +117,38 @@ describe("a batch run (V7 §3.16)", () => {
     expect(store.suggestions.counts.value.approved).toBe(1);
     expect(store.suggestions.failedBatchBooks()).toEqual([]);
   });
+
+  it("running the failed books again keeps what is still unknown about the others: their unread database links hold back a bulk approval (final stabilisation round)", async () => {
+    const real = registryService(new SourceRegistry());
+    let batchCalls = 0;
+    let broken = true; // the links of the first commentary cannot be read at first (a damaged page, a restarted worker)
+    const service: BooksService = {
+      ...real,
+      runBatch: async (engine, pairs, options, opts) => {
+        const items = await real.runBatch(engine, pairs, options, opts);
+        return ++batchCalls === 1 ? items.map((it) => (it.source.title === "ביאור 2 על בראשית" ? { source: it.source, target: it.target, error: "הקובץ השתנה אחרי שנבחר." } : it)) : items;
+      },
+      existingLinks: async (k, from, to, opts) => {
+        if (broken && k === key(store, "ביאור 1 על בראשית")) throw new Error("עמוד פגום במסד.");
+        return real.existingLinks(k, from, to, opts);
+      },
+    };
+    const store = makeStore(service);
+    await store.openFiles(folder);
+    expect(await store.suggestions.runBatch("headings", store.sources.value.at(-1)!.info.id)).toBe(true);
+    expect(store.suggestions.run.value!.dbLinksUnread!.map((u) => u.title)).toEqual(["ביאור 1 על בראשית"]);
+
+    // the failed book runs again; the first commentary's links were not read in that run either (it did not run), and still are not
+    expect(await store.suggestions.rerunFailed()).toBe(true);
+    const run = store.suggestions.run.value!;
+    expect(run.dbLinksUnread?.map((u) => u.title)).toEqual(["ביאור 1 על בראשית"]);
+    // so approving several suggestions at once is still refused, as it was
+    const before = store.allLinks.value.length;
+    expect(store.suggestions.approve(run.result.suggestions.slice(0, 3).map((x) => x.id))).toBe(0);
+    expect(store.allLinks.value.length).toBe(before);
+    // and reading them again (the "קריאה חוזרת" button) works on the book that was left unread
+    broken = false;
+    expect(await store.suggestions.retryDbLinks()).toBe(true);
+    expect(store.suggestions.run.value!.dbLinksUnread).toBeUndefined();
+  });
 });

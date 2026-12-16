@@ -1,5 +1,6 @@
 import { zipSync, strToU8 } from "fflate";
 import { LinkerError } from "../../core/errors";
+import { isInlineLinkerType } from "../../core/links/connection-type";
 import type { Link } from "../../core/links/model";
 import { exportVerdicts, FILE_LEVEL_CODES, type Problem, type ValidationContext } from "../../core/links/validate";
 import { linkToRecord } from "./convert";
@@ -134,6 +135,16 @@ export function planExport(links: readonly Link[], ctx: ValidationContext, opts:
   };
   assertExportAccounting(links, plan);
   return plan;
+}
+
+/**
+ * The INLINE_LINKER ("ציטוט בטקסט") records the plan WRITES — new, edited or imported-and-untouched alike: a stable Otzaria
+ * rejects the whole links file that holds one (connection-type.ts INLINE_LINKER_SUPPORT), so every export path asks the user
+ * to confirm before it hands such a plan over (ExchangeState.saveExport, headless exportFiles, the CLI). Empty for the library
+ * purpose, which holds the type back (export/inline-linker-private-only).
+ */
+export function inlineLinkerWritten(plan: Pick<ExportPlan, "written">): Link[] {
+  return plan.written.filter((l) => isInlineLinkerType(l.declaredType));
 }
 
 /*

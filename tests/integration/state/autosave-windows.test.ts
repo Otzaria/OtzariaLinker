@@ -164,6 +164,35 @@ describe("opening a project over unsaved work (B21)", () => {
   });
 });
 
+
+describe("an offer the tool cannot open (final stabilisation round)", () => {
+  it("restoring a project of a newer version says why and keeps it offered; it is not deleted by the attempt", async () => {
+    const { mem, kv } = memKv();
+    // another build of the tool left it in this browser's storage (the file:// origin is shared by every copy of the tool)
+    const newer = JSON.stringify({ format: "otzaria-linker-project", version: 99, links: [{ id: "x" }], sources: [], rejectedSuggestions: [], view: {} });
+    mem.set("autosave:v1:w:gone", newer);
+    const a = newStore();
+    a.startAutosave(kv, 0, windowOf("a", () => new Set(["a"])));
+    await tick();
+    expect(a.recovery.value).not.toBeNull();
+    a.recovery.value!.restore();
+    await tick();
+    expect(a.notices.value.some((n) => n.kind === "error" && n.text.includes("גרסה חדשה יותר"))).toBe(true);
+    expect(a.allLinks.value).toEqual([]);
+    // still offered, and still stored: the next start offers it again
+    expect(a.recovery.value).not.toBeNull();
+    expect(JSON.parse(mem.get("autosave:v1:recovered")!)).toEqual([newer]);
+    const next = newStore();
+    next.startAutosave(kv, 0, windowOf("b", () => new Set(["b"])));
+    await tick();
+    expect(next.recovery.value).not.toBeNull();
+    // "התעלמות" is the user's way to let it go
+    a.recovery.value!.dismiss();
+    await tick();
+    expect(mem.get("autosave:v1:recovered")).toBeUndefined();
+  });
+});
+
 describe("more closed windows than the recovery queue holds (V7 PR1 review, finding 3)", () => {
   it("no window's work is deleted: what does not fit stays stored and is offered at a later start", async () => {
     const { mem, kv } = memKv();

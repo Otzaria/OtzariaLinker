@@ -117,8 +117,24 @@ export interface BulkPreview {
   records: number;
 }
 
-/** The levels a bulk approval starts with; the others only when the user ticks them. */
-export const BULK_DEFAULT_LEVELS: readonly Confidence[] = ["certain", "high"];
+/**
+ * The level a bulk approval starts with; the others only when the user ticks them. Only "certain": in the QA beta.1
+ * precision re-sample "high" suggestions were wrong often enough (a whole book's worth of `ס"ס` read as a citation) that
+ * approving them without looking must be a deliberate choice (docs/validation/V4_PRECISION_RESAMPLE.md).
+ */
+export const BULK_DEFAULT_LEVELS: readonly Confidence[] = ["certain"];
+
+const LEVEL_NAME: Partial<Record<Confidence, string>> = { high: "גבוהה", possible: "אפשרית", ambiguous: "עמומה" };
+
+/**
+ * What the bulk dialog says when a level other than "certain" is ticked, or null when only "certain" is: those
+ * suggestions are the ones a person is meant to look at one by one, and a wrong approved link is silent damage.
+ */
+export function bulkLevelWarning(levels: Iterable<Confidence>): string | null {
+  const names = [...new Set(levels)].flatMap((c) => LEVEL_NAME[c] ?? []);
+  if (!names.length) return null;
+  return `סימנתם גם רמה של "${names.join('", "')}". בבדיקות נמצא שחלק מההצעות האלה שגויות (בחלק מהשיטות והספרים רובן), ואישור קבוצתי כותב אותן כקישורים בלי שראיתם אותן. מומלץ לצמצם לספר או לשיטה אחת ולעבור על הדוגמאות קודם; אפשר לבטל את האישור בלחיצה אחת.`;
+}
 
 /**
  * Where a suggestion's end is, in the words of the readers (1-based, like the line gutter and the links list): "שורה 12",
@@ -281,7 +297,10 @@ export class SuggestionsState {
     }
     const items = await this.host.runTask(`קישור אצוותי: ${runnable.length} ספרים…`, (opts) => this.service.runBatch(engine, runnable.map(({ source, target }) => ({ source, target })), this.withSefaria(options, runnable.flatMap((p) => [p.source.key, p.target.key])), { ...opts, keepPartial: true }), (d, n) => countOf("ספר", d + 1, n));
     if (!items) return false;
-    const unread = await this.loadDbLinkKeys(runnable.map((p) => p.source.key));
+    // a run of some books only (rerunFailed) must not forget what is known of the others: the line pairs the earlier run read
+    // ("already exists" marks) and the books whose links it could not read (they still hold back a bulk approval)
+    const read = await this.loadDbLinkKeys(runnable.map((p) => p.source.key), !!only);
+    const unread = only ? [...(prev?.dbLinksUnread ?? []).filter((u) => !only.has(u.key)), ...read] : read;
     const mine = (s: Suggestion) => !only || only.has(s.source.book.key) || only.has(s.target.book.key);
     const suggestions: Suggestion[] = (prev?.result.suggestions ?? []).filter((s) => !mine(s));
     const notes: Reason[] = [...(prev?.result.notes ?? [])];
