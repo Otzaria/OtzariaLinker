@@ -6,16 +6,18 @@
 הקבצים שמחברים ספר לפירוש שלו, טקסט להערות השוליים שלו, ומקור למקום שהוא מפנה אליו.
 בסוף העבודה מקבלים קובצי `<שם הספר>_links.json` בדיוק בפורמט שהספרייה מצפה לו.
 
-> **גרסה 4.0 נמצאת בשלב אלפא.** הגרסה הקודמת (v3) שמורה ב־[`legacy/OtzariaLinker-v3.html`](legacy/OtzariaLinker-v3.html).
+> **גרסה 4 (V4) יצאה, והיא בתקופת הרצה ראשונית:** ה־Release שלה מסומן בינתיים Pre-release, ואחרי כמה ימי שימוש ואימות הסימון יוסר.
+> הגרסה הקודמת (v3) שמורה ב־[`legacy/OtzariaLinker-v3.html`](legacy/OtzariaLinker-v3.html).
 
 ## הורדה
 
-בשלב האלפא הקובץ נמצא בדף [Releases](https://github.com/Otzaria/OtzariaLinker/releases), ובאתר
+הקובץ נמצא בדף [Releases](https://github.com/Otzaria/OtzariaLinker/releases) (גרסה 4 היא ה־tag `v4`; קישור ישיר:
+`https://github.com/Otzaria/OtzariaLinker/releases/download/v4/OtzariaLinker.html`), ובאתר
 ש־GitHub Pages מפרסם מהענף הראשי: בדף הפתיחה שלו יש כפתור "הורדת הכלי לעבודה בלי אינטרנט" (הוא מופיע רק
 כשהכלי נפתח מאתר, לא כשפותחים את הקובץ מהמחשב).
 
 הקישור הקבוע `https://github.com/Otzaria/OtzariaLinker/releases/latest/download/OtzariaLinker.html` יעבוד
-רק אחרי שתפורסם גרסה יציבה (לא pre-release) של 4.x עם הקובץ הזה; כרגע "latest" של GitHub הוא גרסה 3, ולכן
+רק אחרי ש־Release של 4.x עם הקובץ הזה לא יהיה מסומן pre-release; כל עוד V4 מסומנת pre-release, "latest" של GitHub הוא גרסה 3, ולכן
 הקישור הקבוע אינו עובד עדיין. השלבים לבעלים: [`docs/RELEASE_PROCESS.md`](docs/RELEASE_PROCESS.md) §5א.
 
 יש שלוש דרכים לקבל את הקובץ, והן לא תמיד אותה גרסה:

@@ -255,3 +255,11 @@ Test Files  1 failed | 14 passed | 6 skipped (21)
 על הקוד שבדוח זה (ענף הייצוב `b66c3358`, ענף הגרסה `f88044c1`; commit התיעוד שמוסיף סעיף זה אינו משנה קוד): בשני ה־PR כל המשימות עברו: `typecheck`, `security`, `tests`, `build`, `reproducible`, `e2e` ב־Chrome, Edge ו־Firefox, ו־`visual`; `e2e-webkit` מדולג (כבוי). הרצה מקומית מלאה של vitest: `Test Files  2 failed | 315 passed | 34 skipped (351)`, `Tests  2 failed | 3378 passed | 97 skipped (3477)`; שני הכשלים רגישי זמן תחת עומס (`personal-csv` בקנה מידה, `quadratic`) ובבידוד: `Test Files  2 passed (2)`, `Tests  8 passed (8)`. בנייה מקומית של ענף הגרסה: 2,041,135 בתים (התקציב 2,097,152 לא הורחב). ה־SHA256 הסופי נקבע על ה־commit של ה־tag ונרשם ב־`SHA256SUMS` של ה־Release; הוא משתנה בכל commit כי הבנייה מטמיעה את ה־commit.
 
 </div>
+
+## 12. החלטות הבעלים לפני השחרור
+
+אחרי הדוח של §11 אישר הבעלים את השחרור בתנאים הבאים, והם יושמו בלי סבב פיתוח נוסף:
+
+- **אישור קבוצתי:** ברירת המחדל של `BULK_DEFAULT_LEVELS` היא `["certain"]` בלבד (היה `["certain", "high"]`). רמה נוספת נבחרת במפורש, וכשהיא מסומנת החלון מציג אזהרה (`bulkLevelWarning`). בדיקות: `tests/integration/state/bulk-approve.test.ts` (נכשלו לפני השינוי: `Tests 2 failed | 2 passed (4)`, אחריו `4 passed (4)`) ו־`tests/e2e/guided-flow.spec.ts`.
+- **מספור:** הגרסה הפנימית `4.0.0`, tag `v4`, שם ה־Release `V4` (כמו v1–v3), ללא tag בטא. `release.yml` מקבל `v<version>`, או `v<major>` כש־`<major>.0.0`, ונכשל בכל tag אחר; שם הקובץ הממוספר נגזר מ־`package.json`; קישורי העזרה מפנים ל־`blob/v4/docs/` (`releaseTag`, נבדק ב־`tests/unit/ui/help-markdown.test.ts`: נכשל לפני התיקון, כי הקישור היה `blob/v4.0.0/docs/` והיה מחזיר 404). בדיקת סימון ה־pre-release נשארה לגרסה עם מקף; גרסה רגילה מותרת גם כ־pre-release.
+- **תקופת הרצה ראשונית:** V4 מתפרסמת כ־Pre-release; הסימון יוסר על אותו tag אחרי כמה ימי שימוש ואימות.

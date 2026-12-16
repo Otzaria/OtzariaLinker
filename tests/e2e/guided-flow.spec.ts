@@ -318,13 +318,21 @@ test("guided flow: approving a group approves exactly the count it showed, and i
   const bulk = main.locator("details.bulk-approve");
   await bulk.locator("summary").click();
   const preview = bulk.getByRole("status").first();
-  await expect(preview).toContainText('הצעות "אפשרית" ו"עמומה" לא נכללות אלא אם סימנתם אותן');
+  await expect(preview).toContainText('הצעות "גבוהה", "אפשרית" ו"עמומה" לא נכללות אלא אם סימנתם אותן');
+  // QA beta.1: only "certain" is ticked to start with; any other level is a deliberate tick, and the dialog warns about it
   await expect(bulk.getByRole("checkbox", { name: "ודאית" })).toBeChecked();
-  await expect(bulk.getByRole("checkbox", { name: "גבוהה" })).toBeChecked();
+  await expect(bulk.getByRole("checkbox", { name: "גבוהה" })).not.toBeChecked();
   await expect(bulk.getByRole("checkbox", { name: "אפשרית" })).not.toBeChecked();
   await expect(bulk.getByRole("checkbox", { name: "עמומה" })).not.toBeChecked();
+  await expect(bulk.getByRole("alert")).toHaveCount(0);
   const shown = Number((await preview.locator("b").textContent())!.match(/יאושרו ([\d,]+) הצעות/)![1]!.replace(/,/g, ""));
   expect(shown).toBeGreaterThan(0);
+  // ticking "high" shows the warning, and takes it away again when it is unticked
+  await bulk.getByRole("checkbox", { name: "גבוהה" }).check();
+  await expect(bulk.getByRole("alert")).toContainText("שגויות");
+  await bulk.getByRole("checkbox", { name: "גבוהה" }).uncheck();
+  await expect(bulk.getByRole("alert")).toHaveCount(0);
+  await expect(preview.locator("b")).toContainText(`יאושרו ${shown.toLocaleString("he")} הצעות`);
   // one book narrows the count
   await bulk.getByRole("radio", { name: "ספר אחד" }).check();
   await bulk.getByRole("combobox", { name: "הספר" }).selectOption("ביאור קצר על בראשית");

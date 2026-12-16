@@ -117,8 +117,24 @@ export interface BulkPreview {
   records: number;
 }
 
-/** The levels a bulk approval starts with; the others only when the user ticks them. */
-export const BULK_DEFAULT_LEVELS: readonly Confidence[] = ["certain", "high"];
+/**
+ * The level a bulk approval starts with; the others only when the user ticks them. Only "certain": in the QA beta.1
+ * precision re-sample "high" suggestions were wrong often enough (a whole book's worth of `ס"ס` read as a citation) that
+ * approving them without looking must be a deliberate choice (docs/validation/V4_PRECISION_RESAMPLE.md).
+ */
+export const BULK_DEFAULT_LEVELS: readonly Confidence[] = ["certain"];
+
+const LEVEL_NAME: Partial<Record<Confidence, string>> = { high: "גבוהה", possible: "אפשרית", ambiguous: "עמומה" };
+
+/**
+ * What the bulk dialog says when a level other than "certain" is ticked, or null when only "certain" is: those
+ * suggestions are the ones a person is meant to look at one by one, and a wrong approved link is silent damage.
+ */
+export function bulkLevelWarning(levels: Iterable<Confidence>): string | null {
+  const names = [...new Set(levels)].flatMap((c) => LEVEL_NAME[c] ?? []);
+  if (!names.length) return null;
+  return `סימנתם גם רמה של "${names.join('", "')}". בבדיקות נמצא שחלק מההצעות האלה שגויות (בחלק מהשיטות והספרים רובן), ואישור קבוצתי כותב אותן כקישורים בלי שראיתם אותן. מומלץ לצמצם לספר או לשיטה אחת ולעבור על הדוגמאות קודם; אפשר לבטל את האישור בלחיצה אחת.`;
+}
 
 /**
  * Where a suggestion's end is, in the words of the readers (1-based, like the line gutter and the links list): "שורה 12",

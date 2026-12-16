@@ -77,19 +77,37 @@ describe("release.yml", () => {
   const release = read(".github/workflows/release.yml");
   const all = runs(release);
 
-  it("runs when a Release is published, checks out its tag and fails when the tag is not v + the package.json version", () => {
+  const tagStep = release.split("\n      - ").find((b) => b.includes("Tag matches package.json version"));
+
+  it("runs when a Release is published, checks out its tag and fails when the tag is neither v<version> nor, for <major>.0.0, v<major>", () => {
     expect(release).toMatch(/release:\n\s+types: \[published\]/);
     expect(release).toContain("ref: ${{ github.event.release.tag_name }}");
-    expect(all).toMatch(/test "v\$\(node -p "require\('\.\/package\.json'\)\.version"\)" = /);
+    expect(tagStep, "a step that compares the tag with package.json").toBeTruthy();
+    expect(tagStep).toContain("TAG: ${{ github.event.release.tag_name }}");
+    expect(tagStep).toContain("require('./package.json').version");
+    // exactly two spellings pass, both derived from package.json: v<version>, and v<major> only for a plain <major>.0.0
+    expect(tagStep).toContain('[ "$TAG" = "v$version" ]');
+    expect(tagStep).toContain('[ "$version" = "$major.0.0" ] && [ "$TAG" = "v$major" ]');
+    expect(tagStep).toMatch(/exit 1/);
+    // and it runs before anything is built or attached
+    expect(release.indexOf("Tag matches package.json version")).toBeLessThan(release.indexOf("npm run build"));
   });
 
-  it("a version with a hyphen must be published as a pre-release, and a plain one must not (releases/latest must never point at a beta)", () => {
+  it("the versioned asset is named after package.json, not after the tag (the tag of 4.0.0 is v4)", () => {
+    const upload = release.split("\n      - ").find((b) => b.includes("gh release upload"))!;
+    expect(upload).toContain("require('./package.json').version");
+    expect(upload).not.toContain("${TAG#v}");
+  });
+
+  it("a version with a hyphen must be published as a pre-release; a plain one may start as one (releases/latest must never point at a beta)", () => {
     // GitHub's releases/latest is the newest non-pre-release: a beta published without the box ticked would take the
-    // permanent download link away from the stable build, and a stable one published as a pre-release would never get it
+    // permanent download link away from the stable build. A plain version published as a pre-release for a trial
+    // period is promoted later by clearing the box on the same tag
     const step = release.split("\n      - ").find((b) => b.includes("github.event.release.prerelease"));
     expect(step, "a step that reads github.event.release.prerelease").toBeTruthy();
     expect(step).toMatch(/PRERELEASE: \$\{\{ github\.event\.release\.prerelease \}\}/);
     expect(step).toMatch(/\*-\*\)/);
+    expect(step).toContain('[ "$PRERELEASE" != "true" ]');
     expect(step).toMatch(/exit 1/);
     // and it runs before anything is built or attached
     expect(release.indexOf("github.event.release.prerelease")).toBeLessThan(release.indexOf("npm run build"));
