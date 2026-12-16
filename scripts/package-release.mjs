@@ -1,7 +1,8 @@
 // Post-build: turns dist/index.html into the release artifacts and verifies they are offline-safe.
 //   dist/OtzariaLinker.html            ← fixed name; .../releases/latest/download/OtzariaLinker.html
 //   dist/OtzariaLinker-<version>.html  ← same bytes, versioned name
-//   dist/SHA256SUMS
+//   dist/Otzaria-Link-Manager-<tag>.html ← same bytes, the name of the v2/v3 releases (the forum link); <tag> = v4 for 4.0.0
+//   dist/SHA256SUMS                    ← the SHA-256 of all three, one line each
 import { createHash } from "node:crypto";
 import { copyFileSync, readFileSync, writeFileSync } from "node:fs";
 
@@ -30,10 +31,15 @@ if (problems.length) {
 }
 
 const versioned = `OtzariaLinker-${pkg.version}.html`;
+// The forum links to the name the earlier releases used (v2: Otzaria-Link-Manager-v2.html, v3: ...-v3.html). It is
+// named after the tag, by the same rule release.yml enforces: v<major> for a plain <major>.0.0, else v<version>.
+const major = /^(\d+)\.0\.0$/.exec(pkg.version)?.[1];
+const forumName = `Otzaria-Link-Manager-${major ? `v${major}` : `v${pkg.version}`}.html`;
 copyFileSync("dist/index.html", "dist/OtzariaLinker.html");
 copyFileSync("dist/index.html", `dist/${versioned}`);
+copyFileSync("dist/index.html", `dist/${forumName}`);
 const sha = createHash("sha256").update(readFileSync("dist/OtzariaLinker.html")).digest("hex");
-writeFileSync("dist/SHA256SUMS", `${sha}  OtzariaLinker.html\n${sha}  ${versioned}\n`);
+writeFileSync("dist/SHA256SUMS", `${sha}  OtzariaLinker.html\n${sha}  ${versioned}\n${sha}  ${forumName}\n`);
 const bytes = readFileSync("dist/OtzariaLinker.html").length;
 // size budget: the file is opened by double-click on ordinary machines; growth must be a decision
 // (1.5 MiB → 1.75 MiB on 2026-11-16: the citations reference data — Mishnah/Yerushalmi chapter openings, Rambam

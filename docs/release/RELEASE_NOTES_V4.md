@@ -14,7 +14,7 @@
 ## הורדה ואימות
 
 1. מורידים מדף ה־Release (ה־tag `v4`, ה־Release בשם V4) את `OtzariaLinker-4.0.0.html` ואת `SHA256SUMS`. אותו קובץ קיים גם בשם
-   `OtzariaLinker.html` (אותם בתים).
+   `OtzariaLinker.html` ובשם `Otzaria-Link-Manager-v4.html`, כמו בגרסאות 2 ו־3 (אותם בתים; זה הקישור שבפורום).
 2. מוודאים: `Get-FileHash OtzariaLinker-4.0.0.html -Algorithm SHA256` (PowerShell) או
    `sha256sum -c SHA256SUMS` (Linux/macOS, בתיקייה שבה הורדתם).
 3. פותחים בלחיצה כפולה, ב־Chrome, ב־Edge או ב־Firefox. הגודל כ־2MB.

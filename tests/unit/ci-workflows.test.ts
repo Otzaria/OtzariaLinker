@@ -113,10 +113,11 @@ describe("release.yml", () => {
     expect(release.indexOf("github.event.release.prerelease")).toBeLessThan(release.indexOf("npm run build"));
   });
 
-  it("builds twice and compares before it attaches the three files", () => {
+  it("builds twice and compares before it attaches the four files", () => {
     expect(all.indexOf("test \"$sha1\" = \"$sha2\"")).toBeGreaterThan(-1);
     expect(all.indexOf("test \"$sha1\" = \"$sha2\"")).toBeLessThan(all.indexOf("gh release upload"));
-    for (const f of ["dist/OtzariaLinker.html", "dist/OtzariaLinker-${version}.html", "dist/SHA256SUMS"]) expect(all).toContain(f);
+    // the forum-style copy is named after the tag, which the tag check above ties to package.json
+    for (const f of ["dist/OtzariaLinker.html", "dist/OtzariaLinker-${version}.html", "dist/Otzaria-Link-Manager-${TAG}.html", "dist/SHA256SUMS"]) expect(all).toContain(f);
   });
 });
 

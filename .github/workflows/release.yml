@@ -4,6 +4,7 @@ name: Release
 # against it, and attaches:
 #   OtzariaLinker.html            (fixed name → .../releases/latest/download/OtzariaLinker.html, once the Release is not a pre-release)
 #   OtzariaLinker-<package.json version>.html
+#   Otzaria-Link-Manager-<tag>.html (the name of the v2/v3 releases; the forum links to it; same bytes)
 #   SHA256SUMS
 # Tags follow the earlier releases: a major version is tagged by its major number alone (v1, v2, v3, v4 for 4.0.0);
 # any other version is tagged v<version>. The tag is always derived from package.json — never the other way round.
@@ -74,5 +75,7 @@ jobs:
         run: |
           set -euo pipefail
           version=$(node -p "require('./package.json').version")
-          gh release upload "$TAG" dist/OtzariaLinker.html "dist/OtzariaLinker-${version}.html" dist/SHA256SUMS \
+          # the tag was checked against package.json above, and scripts/package-release.mjs names the forum copy after it
+          gh release upload "$TAG" dist/OtzariaLinker.html "dist/OtzariaLinker-${version}.html" \
+            "dist/Otzaria-Link-Manager-${TAG}.html" dist/SHA256SUMS \
             --repo "$GITHUB_REPOSITORY" --clobber
