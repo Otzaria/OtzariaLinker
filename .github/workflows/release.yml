@@ -76,6 +76,7 @@ jobs:
           set -euo pipefail
           version=$(node -p "require('./package.json').version")
           # the tag was checked against package.json above, and scripts/package-release.mjs names the forum copy after it
+          # "file#label": the Hebrew label is the display name the v2/v3 releases show for this file
           gh release upload "$TAG" dist/OtzariaLinker.html "dist/OtzariaLinker-${version}.html" \
-            "dist/Otzaria-Link-Manager-${TAG}.html" dist/SHA256SUMS \
+            "dist/Otzaria-Link-Manager-${TAG}.html#מנהל הקישורים של אוצריא גרסא ${TAG#v}.html" dist/SHA256SUMS \
             --repo "$GITHUB_REPOSITORY" --clobber

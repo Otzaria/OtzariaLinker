@@ -98,7 +98,8 @@ job לכל סוג בדיקה (V7 §4.19), כדי שריצה אדומה תגיד 
    - **בודק שהבנייה חוזרת על עצמה מה־tag:** בונה שוב ממחיקת `dist` ומשווה את ה־SHA-256 (§3). אי־התאמה
      מכשילה את ה־workflow לפני ההעלאה;
    - מעלה את `OtzariaLinker.html`, `OtzariaLinker-<version>.html` (השם נגזר מ־`package.json`, למשל `OtzariaLinker-4.0.0.html`, גם כשה־tag הוא `v4`),
-     `Otzaria-Link-Manager-<tag>.html` (השם נגזר מה־tag, שנבדק קודם מול `package.json`) ו־`SHA256SUMS` ל־Release (`--clobber`).
+     `Otzaria-Link-Manager-<tag>.html` (השם נגזר מה־tag, שנבדק קודם מול `package.json`; עם התווית `מנהל הקישורים של אוצריא גרסא <מספר>.html`, כמו ב־V2 וב־V3) ו־`SHA256SUMS` ל־Release (`--clobber`).
+   - **שם ה־Release** (הכותרת, לא ה־tag) נקבע ידנית בעברית, כמו בגרסאות הקודמות: `גרסה 4` (ב־v2: `גרסה 2`, ב־v3: `גרסה 3`).
 5. בודקים שהקישור הקבוע מוריד את הגרסה החדשה, ושה־hash תואם ל־`SHA256SUMS`.
 
 אם ה־workflow נכשל, ל־Release לא יהיו קבצים. מתקנים, ומריצים שוב את ה־job (או מוחקים את ה־Release

@@ -96,7 +96,9 @@ describe("release.yml", () => {
   it("the versioned asset is named after package.json, not after the tag (the tag of 4.0.0 is v4)", () => {
     const upload = release.split("\n      - ").find((b) => b.includes("gh release upload"))!;
     expect(upload).toContain("require('./package.json').version");
-    expect(upload).not.toContain("${TAG#v}");
+    // (the Hebrew label of the forum copy is built from the tag on purpose; the versioned file never is)
+    expect(upload).toContain("dist/OtzariaLinker-${version}.html");
+    expect(upload).not.toMatch(/OtzariaLinker-\$\{TAG/);
   });
 
   it("a version with a hyphen must be published as a pre-release; a plain one may start as one (releases/latest must never point at a beta)", () => {
@@ -117,6 +119,8 @@ describe("release.yml", () => {
     expect(all.indexOf("test \"$sha1\" = \"$sha2\"")).toBeGreaterThan(-1);
     expect(all.indexOf("test \"$sha1\" = \"$sha2\"")).toBeLessThan(all.indexOf("gh release upload"));
     // the forum-style copy is named after the tag, which the tag check above ties to package.json
+    // ...with the Hebrew label of the v2/v3 assets ("מנהל הקישורים של אוצריא גרסא 3.html"), built from the tag
+    expect(all).toContain("dist/Otzaria-Link-Manager-${TAG}.html#מנהל הקישורים של אוצריא גרסא ${TAG#v}.html");
     for (const f of ["dist/OtzariaLinker.html", "dist/OtzariaLinker-${version}.html", "dist/Otzaria-Link-Manager-${TAG}.html", "dist/SHA256SUMS"]) expect(all).toContain(f);
   });
 });
