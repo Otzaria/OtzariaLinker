@@ -5,7 +5,7 @@ import { exportAccounting } from "../../../src/formats/links-json/export";
 import { SourceRegistry } from "../../../src/sources/registry";
 import { loadPreferences } from "../../../src/state/preferences";
 import { AppStore } from "../../../src/state/store";
-import { BULK_DEFAULT_LEVELS } from "../../../src/state/suggestions";
+import { BULK_DEFAULT_LEVELS, bulkLevelWarning } from "../../../src/state/suggestions";
 import { registryService } from "../../support/books-service";
 import { loadSqlJs } from "../../support/sql-js";
 
@@ -39,18 +39,19 @@ async function ranGuided() {
 }
 
 describe("bulk approval — counted first, one undoable step", () => {
-  it("the default levels are certain and high; the preview's count is exactly what is approved, and one undo takes it all back", async () => {
+  it("the default level is certain only; the preview's count is exactly what is approved, and one undo takes it all back", async () => {
     const store = await ranGuided();
     const sg = store.suggestions;
     const all = sg.run.value!.result.suggestions;
     const levelsInRun = new Set(all.map((s) => s.confidence));
     expect(levelsInRun.has("certain")).toBe(true);
-    expect([...BULK_DEFAULT_LEVELS]).toEqual(["certain", "high"]);
+    expect([...BULK_DEFAULT_LEVELS]).toEqual(["certain"]);
 
     const preview = sg.bulkPreview({ levels: BULK_DEFAULT_LEVELS });
-    const expected = all.filter((s) => s.confidence === "certain" || s.confidence === "high");
+    const expected = all.filter((s) => s.confidence === "certain");
     expect(preview.ids.sort()).toEqual(expected.map((s) => s.id).sort());
     expect(preview.byLevel.certain).toBe(all.filter((s) => s.confidence === "certain").length);
+    expect(preview.byLevel.high).toBeUndefined();
     expect(preview.byLevel.possible).toBeUndefined();
     expect(preview.byLevel.ambiguous).toBeUndefined();
     expect(preview.records).toBe(preview.ids.length); // no Sefaria span here: a record per suggestion
@@ -61,8 +62,8 @@ describe("bulk approval — counted first, one undoable step", () => {
     expect(store.linkState.value.undo.at(-1)!.label).toBe(`אישור ${preview.ids.length.toLocaleString("he")} הצעות`);
     expect(live(store)).toHaveLength(preview.records);
     for (const id of preview.ids) expect(sg.state.value.get(id)).toBe("approved");
-    // nothing below "high" was approved
-    for (const s of all.filter((x) => x.confidence === "possible" || x.confidence === "ambiguous")) expect(sg.state.value.get(s.id)).toBe("pending");
+    // nothing below "certain" was approved: "high" is wrong often enough (QA beta.1 precision re-sample) to be a deliberate tick
+    for (const s of all.filter((x) => x.confidence !== "certain")) expect(sg.state.value.get(s.id)).toBe("pending");
     // approved, nothing pending is left at those levels
     expect(sg.bulkPreview({ levels: BULK_DEFAULT_LEVELS }).ids).toEqual([]);
 
@@ -76,6 +77,27 @@ describe("bulk approval — counted first, one undoable step", () => {
     const plan = (await store.exchange.prepareExport())!;
     expect(exportAccounting(store.allLinks.value, plan)).toEqual([]);
     expect(plan.written.length + plan.heldBack.length).toBe(preview.records);
+  });
+
+  it("ticking \"high\" is an explicit choice: it adds exactly the high suggestions, and the dialog warns about it", async () => {
+    const store = await ranGuided();
+    const sg = store.suggestions;
+    const all = sg.run.value!.result.suggestions;
+    const certain = sg.bulkPreview({ levels: BULK_DEFAULT_LEVELS });
+    const both = sg.bulkPreview({ levels: ["certain", "high"] });
+    const high = all.filter((s) => s.confidence === "high");
+    expect(both.ids.length).toBe(certain.ids.length + high.length);
+    expect(both.byLevel.high ?? 0).toBe(high.length);
+    // the default carries no warning; every other level, alone or with certain, does (and says what to do)
+    expect(bulkLevelWarning(BULK_DEFAULT_LEVELS)).toBeNull();
+    expect(bulkLevelWarning(["certain"])).toBeNull();
+    for (const levels of [["certain", "high"], ["high"], ["possible"], ["certain", "ambiguous"]] as const) {
+      const w = bulkLevelWarning(levels);
+      expect(w, levels.join("+")).toBeTruthy();
+      expect(w).toContain("שגויות");
+    }
+    expect(bulkLevelWarning(["certain", "high"])).toContain("גבוהה");
+    expect(bulkLevelWarning(["certain", "possible"])).toContain("אפשרית");
   });
 
   it("narrowed to one book or one method; lower levels only when ticked", async () => {
