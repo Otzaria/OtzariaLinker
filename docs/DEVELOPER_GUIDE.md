@@ -22,6 +22,7 @@ npm run build       # dist/OtzariaLinker.html
    - `build/plugins/build-info.ts` מגדיר `__APP_VERSION__`, `__APP_COMMIT__` ו־`__APP_BUILD_DATE__`.
      התאריך הוא **תאריך ה־commit**, כדי שבנייה חוזרת תפיק אותם בתים. בבנייה מקומית מעץ עבודה מלוכלך,
      ל־commit נוסף `-dirty`. הגרסה וה־commit מוצגים בתחתית תפריט ההגדרות, והגרסה נכתבת גם לקובץ הפרויקט.
+   - `build/plugins/escape-nul.ts` כותב כל תו NUL גולמי שה־minifier הוציא כ־`\x00`: בתוך `<script>` הדפדפן היה מחליף אותו ב־U+FFFD. `scripts/package-release.mjs` מכשיל בנייה שנשאר בה NUL כזה.
    - `build/plugins/license-notice.ts` כותב בראש הקובץ את הודעת ה־GPL ואת הרישיונות של כל חבילה מוטמעת.
 2. `scripts/package-release.mjs` סורק את התוצר ונכשל אם יש בו משאב רשת או ממשק רשת, ואז יוצר
    `dist/OtzariaLinker.html`, `dist/OtzariaLinker-<version>.html` ו־`dist/SHA256SUMS`.

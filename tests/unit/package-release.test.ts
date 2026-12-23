@@ -14,11 +14,11 @@ import { describe, expect, it } from "vitest";
 const SCRIPT = resolve("scripts/package-release.mjs");
 const PAGE = "<!doctype html><title>t</title><p>offline page</p>\n";
 
-function packageRelease(version: string) {
+function packageRelease(version: string, page = PAGE) {
   const dir = mkdtempSync(join(tmpdir(), "pkg-release-"));
   writeFileSync(join(dir, "package.json"), JSON.stringify({ version }));
   mkdirSync(join(dir, "dist"));
-  writeFileSync(join(dir, "dist", "index.html"), PAGE);
+  writeFileSync(join(dir, "dist", "index.html"), page);
   execFileSync(process.execPath, [SCRIPT], { cwd: dir, stdio: "pipe" });
   return { dir, files: readdirSync(join(dir, "dist")).sort(), read: (f: string) => readFileSync(join(dir, "dist", f)) };
 }
@@ -41,5 +41,9 @@ describe("scripts/package-release.mjs: the files a Release carries", () => {
     expect(files).toContain("Otzaria-Link-Manager-v4.1.0.html");
     expect(files).not.toContain("Otzaria-Link-Manager-v4.html");
     expect(read("SHA256SUMS").toString("utf8")).toContain("  Otzaria-Link-Manager-v4.1.0.html\n");
+  });
+
+  it("a page with a raw NUL is refused: the browser would read it as U+FFFD", () => {
+    expect(() => packageRelease("4.0.0", "<!doctype html><script>const a = `\u00001\u0000`</script>\n")).toThrow(/raw NUL/);
   });
 });
