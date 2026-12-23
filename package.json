@@ -39,7 +39,7 @@
   "dependencies": {
     "@preact/signals": "2.12.0",
     "fflate": "0.8.4",
-    "preact": "11.2.0",
+    "preact": "11.3.0",
     "zstd-wasm-decoder": "0.2.3"
   }
 }
