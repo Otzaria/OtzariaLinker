@@ -60,8 +60,23 @@ export async function fontsSettled(page: Page) {
 
 export type FontLeak = { family: string; glyphs: number; symbols: number; text: string };
 
-/** Elements whose Hebrew or Latin text was drawn by a system font (see above). */
+/**
+ * Elements whose Hebrew or Latin text was drawn by a system font (see above). The app may still re-render between
+ * reading the tree and asking about its nodes, and Chrome then no longer knows a node that was replaced: the tree is read
+ * again. Only that error is retried, and a page that never settles still fails.
+ */
 export async function fontLeaks(page: Page): Promise<FontLeak[]> {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await readFontLeaks(page);
+    } catch (e) {
+      if (attempt === 5 || !String(e).includes("Could not find node with given id")) throw e;
+      await page.waitForTimeout(100);
+    }
+  }
+}
+
+async function readFontLeaks(page: Page): Promise<FontLeak[]> {
   const cdp = await page.context().newCDPSession(page);
   try {
     await cdp.send("DOM.enable");
