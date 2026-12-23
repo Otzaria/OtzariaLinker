@@ -1,4 +1,4 @@
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import type { BookRef, Link } from "../../../src/core/links/model";
 import type { LinksFileState, ValidationContext } from "../../../src/core/links/validate";
@@ -64,8 +64,8 @@ const fileStates = fc.dictionary(fc.constantFrom(...SOURCE_KEYS.map((k) => BOOKS
 const count = (m: ReadonlyMap<string, ExportOutcome>, o: ExportOutcome) => [...m.values()].filter((x) => x === o).length;
 
 describe("every link gets exactly one export outcome (V7 §1.9)", () => {
-  it("property: no link is dropped or counted twice, and the outcomes add up to the plan's counts — links files and Sefaria CSV", () => {
-    fc.assert(
+  it("property: no link is dropped or counted twice, and the outcomes add up to the plan's counts — links files and Sefaria CSV", async () => {
+    await fc.assert(
       fc.property(fc.array(shape, { maxLength: 25 }), fc.constantFrom<"submission" | "private">("submission", "private"), fc.boolean(), fileStates, fc.boolean(), (shapes, purpose, includeErrors, files, mayHave) => {
         const links = shapes.map(toLink);
         const plan = planExport(links, ctxFor(purpose, files, mayHave), { includeErrors });

@@ -1,4 +1,4 @@
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { countVisibleChars, visibleUnits } from "../../../../src/core/text/offsets";
 import {
@@ -187,11 +187,11 @@ const wrap = (style: "sup" | "sub" | "parentheses", n: string) =>
 
 describe("property: the anchor's visible text is exactly the marker (generator offsets)", () => {
   for (const style of ["sup", "sub", "parentheses"] as const) {
-    it(style, () => {
-      fc.assert(
-        fc.property(filler, number, filler, number, filler, (a, n1, b, n2, c) => {
-          const m1 = fc.sample(wrap(style, n1), 1)[0]!;
-          const m2 = fc.sample(wrap(style, n2), 1)[0]!;
+    it(style, async () => {
+      await fc.assert(
+        fc.property(filler, number, filler, number, filler, async (a, n1, b, n2, c) => {
+          const m1 = (await fc.sample(wrap(style, n1), { numRuns: 1 }))[0]!;
+          const m2 = (await fc.sample(wrap(style, n2), { numRuns: 1 }))[0]!;
           const line = `${a}${m1} ${b}${m2}${c}`;
           const found = detectMarkers(line, style);
           if (style === "parentheses" && (n1.startsWith("*") || n2.startsWith("*"))) return; // "(*3)" is fine, but keep the oracle simple

@@ -1,4 +1,4 @@
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import type { BookRef, Link } from "../../../src/core/links/model";
 import { ProjectError, parseProject, serializeProject } from "../../../src/projects/project-format";
@@ -55,7 +55,7 @@ describe("a damaged project file (untrusted input)", () => {
     expect(outcome(text)).toBe("opened");
   });
 
-  it("any JSON value in any field: opened (damaged parts skipped or dropped) or refused with a ProjectError", () => {
+  it("any JSON value in any field: opened (damaged parts skipped or dropped) or refused with a ProjectError", async () => {
     const json: fc.Arbitrary<unknown> = fc.letrec((tie) => ({
       v: fc.oneof(
         { depthSize: "small" },
@@ -77,7 +77,7 @@ describe("a damaged project file (untrusted input)", () => {
       }
     };
     walk(parsed, []);
-    fc.assert(
+    await fc.assert(
       fc.property(fc.constantFrom(...paths), fc.boolean(), json, (path, drop, value) => {
         const copy = structuredClone(parsed) as Record<string, unknown>;
         let at: Record<string, unknown> = copy;

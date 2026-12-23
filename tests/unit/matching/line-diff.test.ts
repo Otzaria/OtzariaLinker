@@ -1,4 +1,4 @@
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { diffLines, wordDiff } from "../../../src/matching/line-diff";
 
@@ -29,8 +29,8 @@ describe("diffLines", () => {
     expect([...m.to]).toEqual([1, 2, 3, 4]);
   });
 
-  it("property: the mapping is strictly increasing and never maps two old lines to one new line", () => {
-    fc.assert(
+  it("property: the mapping is strictly increasing and never maps two old lines to one new line", async () => {
+    await fc.assert(
       fc.property(fc.array(fc.constantFrom("א ב", "ג ד", "ה ו", "ז ח ט", ""), { maxLength: 40 }), fc.array(fc.constantFrom("א ב", "ג ד", "ה ו", "ז ח ט", "י"), { maxLength: 40 }), (a, b) => {
         const m = diffLines(a, b);
         const mapped = [...m.to].filter((j) => j >= 0);
@@ -55,9 +55,9 @@ describe("wordDiff", () => {
     expect(d.old.every((s) => s.changed || !s.text.trim())).toBe(true);
   });
 
-  it("property: the spans always join back to both lines", () => {
+  it("property: the spans always join back to both lines", async () => {
     const w = fc.constantFrom("א", "ב", "ג", " ", "  ");
-    fc.assert(
+    await fc.assert(
       fc.property(fc.array(w, { maxLength: 30 }), fc.array(w, { maxLength: 30 }), (x, y) => {
         const a = x.join("");
         const b = y.join("");

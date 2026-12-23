@@ -1,4 +1,4 @@
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { toGematria } from "../../../../src/core/text/gematria";
 import { compilePattern, describeLevels, parseAmud, parseRefNumeral } from "../../../../src/linking/automatic/pattern";
@@ -12,8 +12,8 @@ function spellings(n: number): string[] {
 }
 
 describe("parseRefNumeral (property)", () => {
-  it("every canonical spelling of 1..899 reads back as the number", () => {
-    fc.assert(
+  it("every canonical spelling of 1..899 reads back as the number", async () => {
+    await fc.assert(
       fc.property(fc.integer({ min: 1, max: 899 }), (n) => {
         for (const s of spellings(n)) expect(parseRefNumeral(s)?.n).toBe(n);
       }),
@@ -21,8 +21,8 @@ describe("parseRefNumeral (property)", () => {
     );
   });
 
-  it("a reordered spelling of a multi-letter numeral is never read (קכג yes, גכק no)", () => {
-    fc.assert(
+  it("a reordered spelling of a multi-letter numeral is never read (קכג yes, גכק no)", async () => {
+    await fc.assert(
       fc.property(fc.integer({ min: 11, max: 899 }), (n) => {
         const g = toGematria(n);
         const rev = [...g].reverse().join("");
@@ -33,8 +33,8 @@ describe("parseRefNumeral (property)", () => {
     );
   });
 
-  it("a gershayim is accepted only before the last letter, a geresh only at the end", () => {
-    fc.assert(
+  it("a gershayim is accepted only before the last letter, a geresh only at the end", async () => {
+    await fc.assert(
       fc.property(fc.integer({ min: 100, max: 899 }).filter((n) => toGematria(n).length >= 3), (n) => {
         const g = toGematria(n);
         expect(parseRefNumeral(`${g[0]}"${g.slice(1)}`)).toBeNull();
@@ -44,8 +44,8 @@ describe("parseRefNumeral (property)", () => {
     );
   });
 
-  it("never throws, and any number it reads is positive", () => {
-    fc.assert(
+  it("never throws, and any number it reads is positive", async () => {
+    await fc.assert(
       fc.property(fc.string({ maxLength: 8 }), (s) => {
         const r = parseRefNumeral(s);
         expect(r === null || r.n > 0).toBe(true);

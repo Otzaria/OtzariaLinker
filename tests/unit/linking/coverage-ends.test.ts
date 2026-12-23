@@ -1,4 +1,4 @@
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { CoverageEndsBuilder, coverageEndsOf } from "../../../src/core/links/coverage-ends";
 import type { BookRef, Link, LinkSide } from "../../../src/core/links/model";
@@ -33,8 +33,8 @@ const bookArb = fc.record({
 });
 
 describe("compact ends are counted exactly as the same links (#42 C7, C8)", () => {
-  it("coverageOfLines and coverageSummary: project links as Links, database links as ends == all as Links", () => {
-    fc.assert(
+  it("coverageOfLines and coverageSummary: project links as Links, database links as ends == all as Links", async () => {
+    await fc.assert(
       fc.property(fc.array(linkArb, { maxLength: 25 }), fc.array(linkArb, { maxLength: 40 }), bookArb, (project, db, b) => {
         const book: CoverageBook = { owns, lineCount: LINES, headings: new Set(b.headings), units: new Map(b.units) };
         const withEnds: CoverageBook = { ...book, ends: coverageEndsOf(db, owns) };
@@ -45,8 +45,8 @@ describe("compact ends are counted exactly as the same links (#42 C7, C8)", () =
     );
   });
 
-  it("contentUnits: the same units per line", () => {
-    fc.assert(
+  it("contentUnits: the same units per line", async () => {
+    await fc.assert(
       fc.property(fc.array(linkArb, { maxLength: 25 }), fc.array(linkArb, { maxLength: 40 }), (project, db) => {
         expect(contentUnits(project, [], () => true, owns, LINES, coverageEndsOf(db, owns))).toEqual(contentUnits([...project, ...db], [], () => true, owns, LINES));
       }),

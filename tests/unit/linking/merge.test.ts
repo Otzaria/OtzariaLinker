@@ -1,4 +1,4 @@
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import type { BookRef, LinkSide } from "../../../src/core/links/model";
 import type { Confidence, EngineId, Suggestion } from "../../../src/linking/automatic";
@@ -276,8 +276,8 @@ const item = fc.oneof(
 );
 
 describe("mergeSuggestions — properties", () => {
-  it("is independent of the order of its input", () => {
-    fc.assert(
+  it("is independent of the order of its input", async () => {
+    await fc.assert(
       fc.property(fc.array(item, { maxLength: 30 }), fc.integer(), (items, seed) => {
         const shuffled = [...items].map((x, i) => ({ x, k: Math.sin(seed + i) })).sort((a, b) => a.k - b.k).map((p) => p.x);
         expect(mergeSuggestions(shuffled)).toEqual(mergeSuggestions(items));
@@ -286,8 +286,8 @@ describe("mergeSuggestions — properties", () => {
     );
   });
 
-  it("is idempotent: merging a merged list again changes nothing", () => {
-    fc.assert(
+  it("is idempotent: merging a merged list again changes nothing", async () => {
+    await fc.assert(
       fc.property(fc.array(item, { maxLength: 30 }), (items) => {
         const once = mergeSuggestions(items);
         const twice = mergeSuggestions(once.suggestions);
@@ -298,8 +298,8 @@ describe("mergeSuggestions — properties", () => {
     );
   });
 
-  it("never loses a link: every distinct pair of positions is still there or folded into a precise one inside it", () => {
-    fc.assert(
+  it("never loses a link: every distinct pair of positions is still there or folded into a precise one inside it", async () => {
+    await fc.assert(
       fc.property(fc.array(item, { maxLength: 30 }), (items) => {
         const { suggestions } = mergeSuggestions(items);
         const ids = new Set(mergeItems(suggestions).map((m) => m.suggestion.id));

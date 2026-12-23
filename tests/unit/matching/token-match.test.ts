@@ -1,4 +1,4 @@
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { hebrewTokens, type HebToken } from "../../../src/matching/hebrew-tokens";
 import { acronymInitials, initialsKeys, keySimilarity, matchStep, mayStep, StepVocabulary, stepProfiler } from "../../../src/matching/token-match";
@@ -51,7 +51,7 @@ describe("mayStep never rejects a step matchStep would take", () => {
     expect(may(c, 0, toks("לה"), 0)).toBe(false);
   });
 
-  it("property: on generated words and their variants, matchStep ≠ null ⇒ mayStep", () => {
+  it("property: on generated words and their variants, matchStep ≠ null ⇒ mayStep", async () => {
     const letters = "אבגדהוזחטיכלמנסעפצקרשת".split("");
     const word = fc.array(fc.constantFrom(...letters), { minLength: 1, maxLength: 9 }).map((w) => w.join(""));
     // a variant: a few random edits, a prefix letter, ו/י dropped — the near misses that matter
@@ -65,7 +65,7 @@ describe("mayStep never rejects a step matchStep would take", () => {
       return [w, prefix + (defective ? s.replace(/[וי]/g, "") : s)] as const;
     });
     const marks = fc.constantFrom("", "'", '"');
-    fc.assert(
+    await fc.assert(
       fc.property(variant, marks, marks, ([w, v], m1, m2) => {
         if (!v) return;
         const mark = (s: string, m: string) => (m === '"' && s.length >= 2 ? `${s.slice(0, -1)}"${s.slice(-1)}` : `${s}${m}`);
@@ -108,7 +108,7 @@ describe("StepVocabulary.compatible (+ acronym initials): every word matchStep c
     ]);
   });
 
-  it("property: on generated lines of words and near misses", () => {
+  it("property: on generated lines of words and near misses", async () => {
     const letters = "אבגדהוזחטיכלמנסעפצקרשת".split("");
     const word = fc.array(fc.constantFrom(...letters), { minLength: 1, maxLength: 9 }).map((w) => w.join(""));
     const marked = fc.tuple(word, fc.constantFrom("", "", "", "'", '"')).map(([w, m]) => (m === '"' && w.length >= 2 ? `${w.slice(0, -1)}"${w.slice(-1)}` : `${w}${m}`));
@@ -122,7 +122,7 @@ describe("StepVocabulary.compatible (+ acronym initials): every word matchStep c
       }
       return [l, s2] as const;
     });
-    fc.assert(fc.property(fc.array(edited, { minLength: 1, maxLength: 4 }), (pairs) => check(pairs.flat())), { numRuns: 1500 });
+    await fc.assert(fc.property(fc.array(edited, { minLength: 1, maxLength: 4 }), (pairs) => check(pairs.flat())), { numRuns: 1500 });
   }, 60_000);
 });
 

@@ -7,7 +7,7 @@
 | סוג | כלי | איפה |
 |---|---|---|
 | יחידה, אינטגרציה, Contract, Golden | Vitest 5 (Node) | `tests/unit`, `tests/integration`, `tests/contracts` |
-| Property-based | fast-check 4 (MIT) | בתוך בדיקות Vitest |
+| Property-based | fast-check 5 (MIT) | בתוך בדיקות Vitest |
 | E2E | Playwright 1.65, `channel: chrome` ו־`msedge` | `tests/e2e` |
 | בסיס רגרסיה | 93 הבדיקות העצמיות של v3, דרך Playwright | `tests/e2e/legacy-baseline.spec.ts` |
 

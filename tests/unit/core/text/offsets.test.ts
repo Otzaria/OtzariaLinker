@@ -1,4 +1,4 @@
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { countVisibleChars, rawOffsetFromVisible, visibleUnits } from "../../../../src/core/text/offsets";
 
@@ -49,14 +49,14 @@ const htmlish = fc
   .map((parts) => parts.join(""));
 
 describe("אופסטים — תכונות", () => {
-  it("never returns an offset beyond the string", () => {
-    fc.assert(fc.property(htmlish, fc.integer({ min: -3, max: 60 }), (s, v) => rawOffsetFromVisible(s, v) <= s.length));
+  it("never returns an offset beyond the string", async () => {
+    await fc.assert(fc.property(htmlish, fc.integer({ min: -3, max: 60 }), (s, v) => rawOffsetFromVisible(s, v) <= s.length));
   });
-  it("is monotonic in the visible index", () => {
-    fc.assert(fc.property(htmlish, fc.nat(40), (s, v) => rawOffsetFromVisible(s, v) <= rawOffsetFromVisible(s, v + 1)));
+  it("is monotonic in the visible index", async () => {
+    await fc.assert(fc.property(htmlish, fc.nat(40), (s, v) => rawOffsetFromVisible(s, v) <= rawOffsetFromVisible(s, v + 1)));
   });
-  it("the generator maps every exported offset back to the intended visible index", () => {
-    fc.assert(
+  it("the generator maps every exported offset back to the intended visible index", async () => {
+    await fc.assert(
       fc.property(htmlish, (s) => {
         const total = visibleUnits(s).length;
         for (let v = 0; v <= total; v++) if (countVisibleChars(s, rawOffsetFromVisible(s, v)) !== v) return false;
@@ -64,7 +64,7 @@ describe("אופסטים — תכונות", () => {
       }),
     );
   });
-  it("visibleUnits and countVisibleChars agree on the whole line", () => {
-    fc.assert(fc.property(htmlish, (s) => visibleUnits(s).length === countVisibleChars(s)));
+  it("visibleUnits and countVisibleChars agree on the whole line", async () => {
+    await fc.assert(fc.property(htmlish, (s) => visibleUnits(s).length === countVisibleChars(s)));
   });
 });

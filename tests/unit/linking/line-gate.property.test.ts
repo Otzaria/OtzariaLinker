@@ -1,4 +1,4 @@
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import type { BookRef } from "../../../src/core/links/model";
 import { headingLevel, stripTags } from "../../../src/core/text/html";
@@ -84,10 +84,10 @@ const ENGINES_BY_EVIDENCE = { words: ["dibur-hamatchil", "pattern"] as readonly 
 
 describe("the line filter of a run: no suggestion from an excluded line, in any engine (#40 A1)", () => {
   for (const engine of ENGINES) {
-    it(`${engine}: random filters on random books`, () => {
+    it(`${engine}: random filters on random books`, async () => {
       // the property must have teeth: without the filter the same books do give suggestions on lines the filter excludes
       let leakWithout = 0;
-      fc.assert(
+      await fc.assert(
         fc.property(bookCase, filterArb, (k, spec) => {
           const allowed = permitted(k.comm, spec);
           const r = run(engine, k, { sourceFilter: spec });
@@ -114,10 +114,10 @@ describe("the line filter of a run: no suggestion from an excluded line, in any 
    * has teeth: without the filter, the same ranges do cover such lines.
    */
   for (const engine of ENGINES) {
-    it(`${engine}: no range on the filtered book covers an excluded line`, () => {
+    it(`${engine}: no range on the filtered book covers an excluded line`, async () => {
       let coveredWithout = 0;
       const commSide = (s: Suggestion) => (s.source.book.key === "comm" ? s.source : s.target.book.key === "comm" ? s.target : null);
-      fc.assert(
+      await fc.assert(
         fc.property(bookCase, filterArb, (k, spec) => {
           const allowed = permitted(k.comm, spec);
           const excluded = new Set(k.comm.map((t, i) => i).filter((i) => headingLevel(k.comm[i]!) === null && stripTags(k.comm[i]!).trim() !== "" && !allowed.has(i)));
@@ -141,8 +141,8 @@ describe("the line filter of a run: no suggestion from an excluded line, in any 
     });
   }
 
-  it("the structure engine keeps its context: a heading engine run with a filter links the permitted lines exactly as without it", () => {
-    fc.assert(
+  it("the structure engine keeps its context: a heading engine run with a filter links the permitted lines exactly as without it", async () => {
+    await fc.assert(
       fc.property(bookCase, filterArb, (k, spec) => {
         const allowed = permitted(k.comm, spec);
         const key = (s: Suggestion) => `${commLine(s)}>${s.target.line}:${s.confidence}`;

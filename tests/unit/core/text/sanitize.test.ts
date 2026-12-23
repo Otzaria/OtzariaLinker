@@ -1,4 +1,4 @@
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { countVisibleChars } from "../../../../src/core/text/offsets";
 import { sanitizeBookHtml } from "../../../../src/core/text/sanitize";
@@ -15,8 +15,8 @@ describe("sanitizeBookHtml — XSS (TD-C4)", () => {
     ['<span class="x" data-a=1>א</span>', "<span>א</span>"],
   ])("%s → %s", (input, expected) => expect(sanitizeBookHtml(input)).toBe(expected));
 
-  it("never lets a tag carry an attribute or an event handler", () => {
-    fc.assert(
+  it("never lets a tag carry an attribute or an event handler", async () => {
+    await fc.assert(
       fc.property(fc.string({ unit: fc.constantFrom("<", ">", "b", "img", " ", "on", "=", '"', "x", "/", "&", ";", "א") }), (s) => {
         // every "<" left in the output opens a bare allowlisted tag: no attributes, nothing else
         const tags = sanitizeBookHtml(s).match(/<[^>]*>?/g) ?? [];
@@ -52,10 +52,10 @@ function renderedLength(html: string): number {
 }
 
 describe("sanitizeBookHtml — anchors stay aligned", () => {
-  it("rendered text has exactly as many characters as the generator counts in the raw line", () => {
+  it("rendered text has exactly as many characters as the generator counts in the raw line", async () => {
     const line = fc
       .array(fc.constantFrom("א", "ב", " ", "<b>", "</b>", "<script>", "</script>", "<img src=x>", "&amp;", "&#1488;", "<", "&", ";", ">", '"', "&a b;"), { maxLength: 40 })
       .map((p) => p.join(""));
-    fc.assert(fc.property(line, (raw) => renderedLength(sanitizeBookHtml(raw)) === countVisibleChars(raw, raw.length)));
+    await fc.assert(fc.property(line, (raw) => renderedLength(sanitizeBookHtml(raw)) === countVisibleChars(raw, raw.length)));
   });
 });

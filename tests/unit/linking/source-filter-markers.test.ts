@@ -1,4 +1,4 @@
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import type { BookRef } from "../../../src/core/links/model";
 import { headingLevel } from "../../../src/core/text/html";
@@ -67,8 +67,8 @@ describe("B3: the blanked line keeps every offset (property)", () => {
     .tuple(fc.array(fc.constantFrom(...PIECE), { maxLength: 5 }), fc.constantFrom(...MARK), fc.array(fc.constantFrom(...PIECE), { maxLength: 3 }), fc.array(fc.constantFrom(...REST), { minLength: 1, maxLength: 12 }))
     .map(([lead, mark, after, rest]) => `${lead.join("")}${mark}${after.join("")}${rest.join("")}`);
 
-  it("same length, same tags at the same places, same visible count at every raw offset, the words after the marker untouched", () => {
-    fc.assert(
+  it("same length, same tags at the same places, same visible count at every raw offset, the words after the marker untouched", async () => {
+    await fc.assert(
       fc.property(line, (text) => {
         const f = compiled(SQUARE);
         const m = f.match(text);
@@ -88,8 +88,8 @@ describe("B3: the blanked line keeps every offset (property)", () => {
     );
   });
 
-  it("a dibur-hamatchil link and its matched words are where they are without the marker (the marker replaced by spaces in the text)", () => {
-    fc.assert(
+  it("a dibur-hamatchil link and its matched words are where they are without the marker (the marker replaced by spaces in the text)", async () => {
+    await fc.assert(
       fc.property(fc.constantFrom("", "<b>", "‏", "&nbsp;", "<i>‎"), fc.constantFrom("[א]", "[אֿ]", "[יב]"), fc.boolean(), (lead, mark, bold) => {
         const close = lead.startsWith("<i>") ? "</i>" : "";
         const words = bold ? "<b>אלפא בטא גמא</b>" : "אלפא בטא גמא";

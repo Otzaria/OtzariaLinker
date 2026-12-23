@@ -1,4 +1,4 @@
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import type { BookRef, Link, LinkSide } from "../../../src/core/links/model";
 import { applyRangeEdit, fillRanges, rangeMarkers, suggestEnd, trimBefore, type RangeBook } from "../../../src/linking/ranges";
@@ -127,8 +127,8 @@ describe("fillRanges (v3 F-084/F-105)", () => {
     expect(r.edits.map((e) => [e.link.id, e.before, e.after])).toEqual([[a.id, 30, undefined]]);
   });
 
-  it("property: filling ranged links leaves no overlap either", () => {
-    fc.assert(
+  it("property: filling ranged links leaves no overlap either", async () => {
+    await fc.assert(
       fc.property(fc.uniqueArray(fc.integer({ min: 0, max: 59 }), { minLength: 1, maxLength: 20 }), fc.array(fc.integer({ min: 0, max: 59 }), { minLength: 20, maxLength: 20 }), (starts, ends) => {
         const book: RangeBook = { owns: (r) => r.key === "a", lineCount: 60, headings: new Set() };
         const ls = starts.map((s, i) => link(at(A, s, ends[i]! > s ? ends[i] : undefined), at(B, i)));
@@ -149,8 +149,8 @@ describe("fillRanges (v3 F-084/F-105)", () => {
     expect(fillRanges(ls, bookOf(A, 10), "target").edits.map((e) => [e.link.target.line, e.after])).toEqual([[2, 5]]);
   });
 
-  it("property: after filling, no two ranges of the side overlap and none ends on a heading or past the book", () => {
-    fc.assert(
+  it("property: after filling, no two ranges of the side overlap and none ends on a heading or past the book", async () => {
+    await fc.assert(
       fc.property(
         fc.uniqueArray(fc.integer({ min: 0, max: 59 }), { minLength: 1, maxLength: 20 }),
         fc.uniqueArray(fc.integer({ min: 0, max: 59 }), { maxLength: 8 }),

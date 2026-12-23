@@ -1,4 +1,4 @@
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import type { BookRef, Link } from "../../../../src/core/links/model";
 import { personalLinkRows, type PersonalExportContext } from "../../../../src/formats/personal-csv";
@@ -29,8 +29,8 @@ const shape = fc.record({
 });
 
 describe("personal links.csv: every link is written or skipped with a reason (V7 §1.9)", () => {
-  it("property: no link falls between, none is both", () => {
-    fc.assert(
+  it("property: no link falls between, none is both", async () => {
+    await fc.assert(
       fc.property(fc.array(shape, { maxLength: 20 }), (shapes) => {
         const links: Link[] = shapes.map((x, i) => ({
           id: `l${i}`,

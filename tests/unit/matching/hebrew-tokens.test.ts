@@ -1,4 +1,4 @@
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { hebrewTokens, searchKey, visibleSlice } from "../../../src/matching/hebrew-tokens";
 import { matchStep } from "../../../src/matching/token-match";
@@ -55,9 +55,9 @@ describe("hebrewTokens: search keys with raw offsets", () => {
     expect(keys("אחד <שנים שלשה")).toEqual(["אחד"]);
   });
 
-  it("property: every token is a slice of the untouched input whose letters ARE its key", () => {
+  it("property: every token is a slice of the untouched input whose letters ARE its key", async () => {
     const piece = fc.constantFrom("א", "ב", "ג", "ך", "ם", "ן", "ף", "ץ", "ש", "ת", "ְ", "ּ", "ֹ", "֑", "־", "׃", " ", '"', "׳", "<b>", "</b>", "<br>", "&nbsp;", ".", ",", "1");
-    fc.assert(
+    await fc.assert(
       fc.property(fc.array(piece, { maxLength: 60 }), (parts) => {
         const html = parts.join("");
         const copy = `${html}`;

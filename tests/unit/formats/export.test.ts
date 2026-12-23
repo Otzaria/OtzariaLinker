@@ -6,7 +6,7 @@ import { recordToLink } from "../../../src/formats/links-json/convert";
 import { planExport, zipExport } from "../../../src/formats/links-json/export";
 import { parseLinksJson } from "../../../src/formats/links-json/parse";
 import { addChanges, commit, deleteChange, editChange, emptyLinkState, restoreChange } from "../../../src/state/history";
-import fc from "fast-check";
+import * as fc from "fast-check";
 
 const book = (title: string): BookRef => ({ key: `k:${title}`, title, origin: "otzaria", isBaseBook: false });
 const A = book("ספר א");
@@ -144,10 +144,10 @@ describe("an export never drops a library record silently (review C1)", () => {
     expect(planExport([...s.links.values()], ctx).files[0]!.records).toBe(2);
   });
 
-  it("property: whatever the user does to library records, the plan never leaves one out of a written file", () => {
+  it("property: whatever the user does to library records, the plan never leaves one out of a written file", async () => {
     type Op = ["del" | "restore" | "type" | "heRef" | "same", number, boolean];
     const op = fc.tuple(fc.constantFrom<Op[0]>("del", "restore", "type", "heRef", "same"), fc.integer({ min: 0, max: 1 }), fc.boolean());
-    fc.assert(
+    await fc.assert(
       fc.property(fc.array(op, { maxLength: 12 }), fc.boolean(), fc.constantFrom<"submission" | "private">("submission", "private"), fc.boolean(), (ops, includeErrors, purpose, withNew) => {
         let s = start();
         for (const [kind, i, flag] of ops) {

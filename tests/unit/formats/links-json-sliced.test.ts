@@ -1,4 +1,4 @@
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { findDuplicateKey, parseLinksJson, parseLinksJsonSteps } from "../../../src/formats/links-json/parse";
 import { syntheticLinksFile } from "../../support/synthetic-links";
@@ -60,16 +60,16 @@ const scan = (text: string) => {
 };
 
 describe("findDuplicateKey: the same answers as the character-by-character scan", () => {
-  it("on JSON text, with keys repeated on purpose", () => {
+  it("on JSON text, with keys repeated on purpose", async () => {
     const withDup = fc.tuple(fc.json(), fc.string(), fc.json()).map(([a, k, b]) => `[${a},{${JSON.stringify(k)}:1,"x":${b},${JSON.stringify(k)}:2}]`);
-    fc.assert(fc.property(fc.oneof(fc.json(), withDup), (t) => {
+    await fc.assert(fc.property(fc.oneof(fc.json(), withDup), (t) => {
       expect(scan(t)).toBe(referenceDuplicateKey(t));
     }), { numRuns: 2000 });
   }, 60_000);
 
-  it("on broken text: escapes, backslash runs, unterminated strings, stray brackets", () => {
+  it("on broken text: escapes, backslash runs, unterminated strings, stray brackets", async () => {
     const piece = fc.constantFrom('"', "\\", "\\\\", '\\"', "{", "}", "[", "]", ",", ":", "a", "b", " ", '"a"', '"a":', "א");
-    fc.assert(fc.property(fc.array(piece, { maxLength: 60 }), (ps) => {
+    await fc.assert(fc.property(fc.array(piece, { maxLength: 60 }), (ps) => {
       const t = ps.join("");
       expect(scan(t)).toBe(referenceDuplicateKey(t));
     }), { numRuns: 5000 });
