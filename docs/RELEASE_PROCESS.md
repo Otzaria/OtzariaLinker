@@ -4,15 +4,16 @@
 
 ## 1. מה המשתמש מוריד
 
-כל שחרור ב־GitHub נושא שלושה קבצים:
+כל שחרור ב־GitHub נושא ארבעה קבצים:
 
 | קובץ | למה |
 |---|---|
 | `OtzariaLinker.html` | **שם קבוע.** הקישור `https://github.com/Otzaria/OtzariaLinker/releases/latest/download/OtzariaLinker.html` מוביל תמיד לגרסה האחרונה. אסור לשנות את השם |
 | `OtzariaLinker-<version>.html` | אותם בתים, עם מספר הגרסה בשם, לשמירה לצד גרסאות קודמות |
-| `SHA256SUMS` | ה־SHA-256 של שני הקבצים, לאימות |
+| `Otzaria-Link-Manager-<tag>.html` | אותם בתים, בשם שבו נקראו הקבצים ב־V2 וב־V3 (`Otzaria-Link-Manager-v2.html`, `...-v3.html`); **זה הקישור שמפרסמים בפורום**, למשל `releases/download/v4/Otzaria-Link-Manager-v4.html`. `<tag>` הוא `v4` ל־`4.0.0`, ו־`v<version>` לכל גרסה אחרת (אותו כלל שה־workflow אוכף על ה־tag) |
+| `SHA256SUMS` | ה־SHA-256 של שלושת הקבצים (שורה לכל קובץ), לאימות |
 
-שלושתם נוצרים ב־`scripts/package-release.mjs`, שרץ בסוף `npm run build`.
+ארבעתם נוצרים ב־`scripts/package-release.mjs`, שרץ בסוף `npm run build`.
 
 ## 2. הבנייה (`npm run build`)
 
@@ -22,8 +23,9 @@
      `<link href>` ל־`http(s)`, `@import` או `url()` ל־`http(s)`, או `importScripts`. הוא נכשל גם על
      **ממשקי רשת בקוד עצמו**: קריאה חשופה ל־`fetch(` (שיטות שלנו בשם `fetch`, כמו `this.fetch`, מותרות),
      `XMLHttpRequest`, `WebSocket`, `EventSource` ו־`sendBeacon`. הוא מדפיס את כל הממצאים ויוצא בשגיאה;
-   - מעתיק ל־`OtzariaLinker.html` ול־`OtzariaLinker-<version>.html` (הגרסה מ־`package.json`);
-   - כותב `SHA256SUMS`;
+   - מעתיק ל־`OtzariaLinker.html`, ל־`OtzariaLinker-<version>.html` (הגרסה מ־`package.json`) ול־`Otzaria-Link-Manager-<tag>.html`
+     (`v<major>` כשהגרסה היא `<major>.0.0`, אחרת `v<version>`; הכלל נבדק ב־`tests/unit/package-release.test.ts`);
+   - כותב `SHA256SUMS` (שלוש שורות, אותו hash);
    - **תקציב גודל:** נכשל אם `OtzariaLinker.html` גדול מ־2MiB (הקבוע `BUDGET` ב־`scripts/package-release.mjs`). הקובץ
      נפתח בלחיצה כפולה במחשבים רגילים, ולכן גדילה צריכה להיות החלטה: מעלים את `BUDGET` רק בכוונה. אחרי
      שהוסר sql.js מהתוצר הקובץ היה כ־1MB (לפני ההסרה כ־1.8MB); התקציב הועלה ל־1.9MiB ב־2026-11-22 (מ־1.75MiB; התוצר היה 1,862,158 בתים) בגלל קורא `external_link` של מסדים אישיים, רשימת קובצי הספרייה, שליטה לכל זוג, כיסוי, ייצוא `links.csv`, והמסכים החדשים; קודם הועלה מ־1.5MiB ב־2026-11-16, כשנתוני מראי המקומות (שמות פרקים, הלכות הרמב"ם) וניהול הקישורים הקיימים הביאו אותו לכ־1.6MB;
@@ -95,7 +97,9 @@ job לכל סוג בדיקה (V7 §4.19), כדי שריצה אדומה תגיד 
      בתוצר ב־Chrome, ב־Edge וב־Firefox;
    - **בודק שהבנייה חוזרת על עצמה מה־tag:** בונה שוב ממחיקת `dist` ומשווה את ה־SHA-256 (§3). אי־התאמה
      מכשילה את ה־workflow לפני ההעלאה;
-   - מעלה את `OtzariaLinker.html`, `OtzariaLinker-<version>.html` (השם נגזר מ־`package.json`, למשל `OtzariaLinker-4.0.0.html`, גם כשה־tag הוא `v4`) ו־`SHA256SUMS` ל־Release (`--clobber`).
+   - מעלה את `OtzariaLinker.html`, `OtzariaLinker-<version>.html` (השם נגזר מ־`package.json`, למשל `OtzariaLinker-4.0.0.html`, גם כשה־tag הוא `v4`),
+     `Otzaria-Link-Manager-<tag>.html` (השם נגזר מה־tag, שנבדק קודם מול `package.json`; עם התווית `מנהל הקישורים של אוצריא גרסא <מספר>.html`, כמו ב־V2 וב־V3) ו־`SHA256SUMS` ל־Release (`--clobber`).
+   - **שם ה־Release** (הכותרת, לא ה־tag) נקבע ידנית בעברית, כמו בגרסאות הקודמות: `גרסה 4` (ב־v2: `גרסה 2`, ב־v3: `גרסה 3`).
 5. בודקים שהקישור הקבוע מוריד את הגרסה החדשה, ושה־hash תואם ל־`SHA256SUMS`.
 
 אם ה־workflow נכשל, ל־Release לא יהיו קבצים. מתקנים, ומריצים שוב את ה־job (או מוחקים את ה־Release
@@ -132,7 +136,7 @@ Get-FileHash .\OtzariaLinker.html -Algorithm SHA256
 sha256sum -c --ignore-missing SHA256SUMS
 ```
 
-הערך צריך להתאים לשורה של `OtzariaLinker.html` ב־`SHA256SUMS`. מי שרוצה לוודא שהקובץ נבנה מהקוד:
+הערך צריך להתאים לשורה של הקובץ ב־`SHA256SUMS` (שלושת הקבצים זהים, ולכן יש להם אותו hash). מי שרוצה לוודא שהקובץ נבנה מהקוד:
 checkout ל־tag, `npm ci`, `npm run build`, והשוואת ה־hash.
 
 ## 7. רישיון בתוצר
