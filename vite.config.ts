@@ -3,6 +3,7 @@ import { fileURLToPath } from "node:url";
 import { defineConfig } from "vitest/config";
 import { viteSingleFile } from "vite-plugin-singlefile";
 import { buildInfo } from "./build/plugins/build-info.ts";
+import { escapeNulInBundle } from "./build/plugins/escape-nul.ts";
 import { licenseNotice } from "./build/plugins/license-notice.ts";
 import { wasmBase64 } from "./build/plugins/wasm-base64.ts";
 import { textGz } from "./build/plugins/text-gz.ts";
@@ -28,6 +29,7 @@ export default defineConfig({
   plugins: [
     wasmBase64(),
     textGz(),
+    escapeNulInBundle(), // before viteSingleFile, which inlines the bundle
     viteSingleFile({ removeViteModuleLoader: true }),
     licenseNotice({ version: pkg.version, packages: ["preact", "@preact/signals", "@preact/signals-core", "fflate", "zstd-wasm-decoder"] }),
   ],

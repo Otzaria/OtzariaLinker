@@ -30,6 +30,13 @@ if (problems.length) {
   process.exit(1);
 }
 
+// An HTML parser replaces a raw NUL inside <script> with U+FFFD, silently changing the program's strings
+// (build/plugins/escape-nul.ts writes them as escapes).
+if (html.includes("\0")) {
+  console.error("The page contains a raw NUL character: the browser would read it as U+FFFD (build/plugins/escape-nul.ts)");
+  process.exit(1);
+}
+
 const versioned = `OtzariaLinker-${pkg.version}.html`;
 // The forum links to the name the earlier releases used (v2: Otzaria-Link-Manager-v2.html, v3: ...-v3.html). It is
 // named after the tag, by the same rule release.yml enforces: v<major> for a plain <major>.0.0, else v<version>.
