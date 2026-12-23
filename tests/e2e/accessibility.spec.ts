@@ -97,7 +97,7 @@ test("keyboard only: the guided flow from the home card to the download", async 
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(/#\/guided\/files$/);
   // the step is announced: focus moves to its heading once the screen has mounted (an effect, after paint). Tab only then —
-  // a Tab pressed in between was overtaken by that move, and the next stop was the heading (no outline, not a Tab stop)
+  // a Tab pressed in between was overtaken by that move, and the next stop was the heading (no outline, not a Tab stop). The same on every step below
   await expect(main.getByRole("heading", { level: 2 })).toBeFocused();
   await tabTo(page, /^הספרים: תיקייה$/);
   const chooser = page.waitForEvent("filechooser");
@@ -113,6 +113,7 @@ test("keyboard only: the guided flow from the home card to the download", async 
   await tabTo(page, /^הבא: מסד אוצריא$/);
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(/#\/guided\/db$/);
+  await expect(main.getByRole("heading", { level: 2 })).toBeFocused();
   await tabTo(page, /^מסד אוצריא: מסד נתונים$/);
   const db = page.waitForEvent("filechooser");
   await page.keyboard.press("Enter");
@@ -121,11 +122,13 @@ test("keyboard only: the guided flow from the home card to the download", async 
   await tabTo(page, /^הבא: התוכנית$/);
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(/#\/guided\/plan$/);
+  await expect(main.getByRole("heading", { level: 2 })).toBeFocused();
 
   // the purpose is a radio group: arrows change it, Tab leaves it
   await tabTo(page, /^הפעלה$/);
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(/#\/guided\/run$/);
+  await expect(main.getByRole("heading", { level: 2 })).toBeFocused();
   await expect(main.getByRole("button", { name: /^אישור כל [\d,]+ הוודאיות$/ })).toBeVisible({ timeout: 30_000 });
   await tabTo(page, /^אישור כל [\d,]+ הוודאיות$/);
   await page.keyboard.press("Enter");
@@ -133,6 +136,7 @@ test("keyboard only: the guided flow from the home card to the download", async 
   await tabTo(page, /^הבא: בדיקה והורדה$/);
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(/#\/guided\/finish$/);
+  await expect(main.getByRole("heading", { level: 2 })).toBeFocused();
 
   const download = main.getByRole("button", { name: /^הורדת/ });
   await expect(download).toBeEnabled({ timeout: 30_000 });
