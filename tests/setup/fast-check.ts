@@ -1,4 +1,4 @@
-import fc from "fast-check";
+import * as fc from "fast-check";
 
 /*
  * Property tests explore random inputs. Locally every run is different (more ground covered); set

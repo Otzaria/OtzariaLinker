@@ -1,4 +1,4 @@
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { toGematria } from "../../../../src/core/text/gematria";
 import { citationTokens, numeralOf, strictValue } from "../../../../src/linking/automatic/citations";
@@ -34,8 +34,8 @@ describe("citations: strict numerals", () => {
     expect(numeralOf(tok("כח"))?.common).toBe(false);
   });
 
-  it("property: every n in 1..999 written by toGematria reads back as n", () => {
-    fc.assert(
+  it("property: every n in 1..999 written by toGematria reads back as n", async () => {
+    await fc.assert(
       fc.property(fc.integer({ min: 1, max: 999 }), (n) => {
         expect(strictValue(toGematria(n))).toBe(n);
         const g = toGematria(n);
@@ -45,8 +45,8 @@ describe("citations: strict numerals", () => {
     );
   });
 
-  it("property: a reordered numeral (non-canonical) is refused", () => {
-    fc.assert(
+  it("property: a reordered numeral (non-canonical) is refused", async () => {
+    await fc.assert(
       fc.property(fc.integer({ min: 11, max: 999 }), (n) => {
         const g = toGematria(n);
         const r = [...g].reverse().join("");

@@ -1,4 +1,4 @@
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { fromGematria, parseNumberToken, toGematria } from "../../../../src/core/text/gematria";
 
@@ -16,8 +16,8 @@ describe("גימטריה (legacy §10)", () => {
     expect(toGematria(5000)).not.toBe("");
     expect(toGematria(1001)).not.toBe(toGematria(1));
   });
-  it("round-trips 1..999 and ignores geresh/gershayim", () => {
-    fc.assert(fc.property(fc.integer({ min: 1, max: 999 }), (n) => fromGematria(toGematria(n)) === n));
+  it("round-trips 1..999 and ignores geresh/gershayim", async () => {
+    await fc.assert(fc.property(fc.integer({ min: 1, max: 999 }), (n) => fromGematria(toGematria(n)) === n));
     expect(fromGematria('קט"ו')).toBe(115);
     expect(fromGematria("ג׳")).toBe(3);
   });

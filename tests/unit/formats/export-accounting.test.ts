@@ -1,4 +1,4 @@
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import type { BookRef, Link } from "../../../src/core/links/model";
 import type { LinksFileState, ValidationContext } from "../../../src/core/links/validate";
@@ -87,8 +87,8 @@ function recordsInFiles(plan: ReturnType<typeof planExport>): number {
 const sorted = (ids: readonly string[]) => [...ids].sort();
 
 describe("export accounting: approved = written + held back with a reason (V5 P0-5)", () => {
-  it("property: any mix of links, for every target and file state, adds up — and QA blocks the same links", () => {
-    fc.assert(
+  it("property: any mix of links, for every target and file state, adds up — and QA blocks the same links", async () => {
+    await fc.assert(
       fc.property(
         fc.array(shape, { maxLength: 25 }),
         fc.constantFrom<"submission" | "private">("submission", "private"),

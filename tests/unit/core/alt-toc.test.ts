@@ -1,4 +1,4 @@
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { entriesFromHeadings, numberInGematria } from "../../../src/core/alt-toc/edit";
 import { entriesToNodes, isSefariaSourceName, nodesToEntries, rowsToEntries, validateAltToc, writtenStructures, type AltTocEntry, type AltTocStructure } from "../../../src/core/alt-toc/model";
@@ -21,12 +21,12 @@ describe("alt_toc: flat entries ↔ the file's nested nodes", () => {
     expect(entriesToNodes([e("א", 1, 2), e("ב", 2, 0)])).toEqual([{ heTitle: "א", line: 1 }, { heTitle: "ב", line: 2 }]);
   });
 
-  it("nodes → entries → nodes is the identity (any depth)", () => {
+  it("nodes → entries → nodes is the identity (any depth)", async () => {
     type N = { heTitle: string; line: number; children?: N[] };
     const node: fc.Memo<N> = fc.memo((d) =>
       fc.record({ heTitle: fc.string({ minLength: 1, maxLength: 4 }), line: fc.integer({ min: 1, max: 999 }), children: d > 1 ? fc.option(fc.array(node(d - 1), { minLength: 1, maxLength: 3 }), { nil: undefined }) : fc.constant(undefined) }).map((n) => (n.children ? n : { heTitle: n.heTitle, line: n.line })),
     );
-    fc.assert(fc.property(fc.array(node(4), { maxLength: 5 }), (nodes) => void expect(entriesToNodes(nodesToEntries(nodes))).toEqual(nodes)));
+    await fc.assert(fc.property(fc.array(node(4), { maxLength: 5 }), (nodes) => void expect(entriesToNodes(nodesToEntries(nodes))).toEqual(nodes)));
   });
 });
 

@@ -1,4 +1,4 @@
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { linePairIdentity } from "../../../src/core/links/equality";
 import type { Link } from "../../../src/core/links/model";
@@ -98,7 +98,7 @@ const input = fc.tuple(fc.array(record, { minLength: 1, maxLength: 8 }), fc.cons
 describe("compare → merge → export → read back → compare: no differences (V7 §1.7)", () => {
   it("property: an untouched imported file exports byte-identical", async () => {
     await fc.assert(
-      fc.asyncProperty(input, async ([a, , layout]) => {
+      fc.property(input, async ([a, , layout]) => {
         const text = write(a, layout);
         const store = fresh();
         store.exchange.importLinksFile(FILE, text);
@@ -112,7 +112,7 @@ describe("compare → merge → export → read back → compare: no differences
 
   it("property: the merged project, exported and read back, compares identical to itself", async () => {
     await fc.assert(
-      fc.asyncProperty(input, async ([a, b, layoutA, layoutB]) => {
+      fc.property(input, async ([a, b, layoutA, layoutB]) => {
         const store = fresh();
         store.exchange.importLinksFile(FILE, write(a, layoutA));
         store.compare.addFiles([{ path: `b/${FILE}`, text: write(b, layoutB) }]);

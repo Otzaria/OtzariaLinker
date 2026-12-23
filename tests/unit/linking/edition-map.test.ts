@@ -1,4 +1,4 @@
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { editionRows, lineMappingCsv, rowCounts, type EditionDiff, type EditionRow } from "../../../src/linking/edition-map";
 import { diffLines, findMoves } from "../../../src/matching/line-diff";
@@ -88,17 +88,17 @@ describe("property: the mapping old → new", () => {
     for (const r of kept) if (r.kind === "same") expect(b[r.new]).toBe(a[r.old]);
   };
 
-  it("holds on random editions with repeats and blanks", () => {
+  it("holds on random editions with repeats and blanks", async () => {
     const line = fc.constantFrom("א ב", "ג ד", "ה ו", "ז ח ט", "", "י כ ל", "מ נ ס ע", "פ צ");
-    fc.assert(fc.property(fc.array(line, { maxLength: 40 }), fc.array(line, { maxLength: 40 }), (a, b) => check(a, b)));
+    await fc.assert(fc.property(fc.array(line, { maxLength: 40 }), fc.array(line, { maxLength: 40 }), (a, b) => check(a, b)));
   });
 
-  it("holds when distinct lines are reordered, dropped and added (moves happen)", () => {
+  it("holds when distinct lines are reordered, dropped and added (moves happen)", async () => {
     let moved = 0;
     const editions = fc
       .uniqueArray(fc.integer({ min: 0, max: 200 }), { minLength: 1, maxLength: 40 })
       .chain((ids) => fc.tuple(fc.constant(ids), fc.shuffledSubarray(ids), fc.array(fc.integer({ min: 300, max: 400 }), { maxLength: 4 })));
-    fc.assert(
+    await fc.assert(
       fc.property(editions, ([ids, kept, added]) => {
         const a = ids.map((n) => `שורה ${n} בספר`);
         const b = [...kept, ...added].map((n) => `שורה ${n} בספר`);

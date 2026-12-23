@@ -1,4 +1,4 @@
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import type { Link } from "../../../src/core/links/model";
 import type { AltTocBook } from "../../../src/core/alt-toc/model";
@@ -68,8 +68,8 @@ describe("link history", () => {
     expect(s.undo).toEqual([]);
   });
 
-  it("property: undoing every step of any sequence returns to the start", () => {
-    fc.assert(
+  it("property: undoing every step of any sequence returns to the start", async () => {
+    await fc.assert(
       fc.property(fc.array(fc.tuple(fc.constantFrom("add", "del", "edit"), fc.integer({ min: 0, max: 5 })), { maxLength: 30 }), (ops) => {
         let s: LinkState = emptyLinkState();
         const snapshots = [s.links];
@@ -135,8 +135,8 @@ describe("the history list", () => {
     expect(timeline(s).every((e) => e.applied)).toBe(true);
   });
 
-  it("property: travel(p) leaves exactly p actions applied and the links of p steps", () => {
-    fc.assert(
+  it("property: travel(p) leaves exactly p actions applied and the links of p steps", async () => {
+    await fc.assert(
       fc.property(fc.integer({ min: 1, max: 8 }), fc.integer({ min: 0, max: 8 }), fc.integer({ min: 0, max: 8 }), (n, back, to) => {
         let s = emptyLinkState();
         const snapshots = [s.links];

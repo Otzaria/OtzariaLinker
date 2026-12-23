@@ -1,4 +1,4 @@
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import type { BookOrigin, BookRef, Link } from "../../../../src/core/links/model";
 import { storedForm } from "../../../../src/core/links/stored-form";
@@ -379,8 +379,8 @@ describe("property: search normalization never changes the text the engine outpu
     return o;
   };
 
-  it("the anchor is a slice of the untouched base line whose search key is the ד\"ה's; inputs are not mutated", () => {
-    fc.assert(
+  it("the anchor is a slice of the untouched base line whose search key is the ד\"ה's; inputs are not mutated", async () => {
+    await fc.assert(
       fc.property(
         fc.array(fc.constantFrom(...WORDS), { minLength: 3, maxLength: 12 }),
         fc.nat(),

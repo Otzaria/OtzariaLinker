@@ -181,6 +181,9 @@ fast-check משמש איפה שיש אינווריאנטה שקל לנסח וש�
 קלטים אחרים. כשבדיקה נכשלת, fast-check מדפיס את הזרע והנתיב. להרצה חוזרת:
 `FC_SEED=<הזרע> npx vitest run tests/unit/core/text/offsets.test.ts` (ב־PowerShell: `$env:FC_SEED = "<הזרע>"`).
 
+**תמיד `await fc.assert(...)`.** מ־fast-check 5 כל ההרצות אסינכרוניות (`fc.assert`, `fc.sample`…). בלי `await` הבדיקה מסתיימת
+לפני ההרצה ועוברת בלי לבדוק, ו־TypeScript לא מתריע; `tests/unit/property-tests-awaited.test.ts` נכשלת על קריאה כזו.
+
 ## 4. בדיקות מקומיות מול מסד אמיתי
 
 הקבצים שבטבלה (`*.local.test.ts` תחת `tests/integration/`) רצים רק כשמשתנה הסביבה `OTZARIA_DB` מצביע על

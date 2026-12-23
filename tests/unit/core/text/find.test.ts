@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { matchLine, searchLimit, SEARCH_LIMIT, SEARCH_MAX_LIMIT, snippetAround } from "../../../../src/core/text/find";
 import { foldForSearch, foldQuery } from "../../../../src/core/text/hebrew";
 import { htmlToPlainText } from "../../../../src/core/text/html";
@@ -119,8 +119,8 @@ describe("properties", () => {
   const piece = fc.constantFrom("א", "ב", "ש", "ם", "ָ", "ּ", "֑", "־", "׃", '"', "״", "'", "׳", " ", ",", ".", "<b>", "</b>", "<br>", "<big>", "</big>", "<", ">", "&amp;", "&quot;", "&#1488;", "A", "b", "\u200f", "\u00a0");
   const line = fc.array(piece, { maxLength: 40 }).map((a) => a.join(""));
 
-  it("the fast path of htmlToPlainText gives what the full scan gives", () => {
-    fc.assert(
+  it("the fast path of htmlToPlainText gives what the full scan gives", async () => {
+    await fc.assert(
       fc.property(line.filter((s) => !s.includes("&")), (s) => {
         // a trailing "&" forces the full scan and stays a literal at the end
         expect(htmlToPlainText(`${s}&`).slice(0, -1).trim()).toBe(htmlToPlainText(s));
@@ -128,8 +128,8 @@ describe("properties", () => {
     );
   });
 
-  it("any piece of a line's folded text is found in it (the quick rejection never hides a match)", () => {
-    fc.assert(
+  it("any piece of a line's folded text is found in it (the quick rejection never hides a match)", async () => {
+    await fc.assert(
       fc.property(line, fc.nat(), fc.nat(), (s, a, b) => {
         const folded = foldForSearch(htmlToPlainText(s)).text;
         const from = a % (folded.length + 1);
